@@ -1,0 +1,33 @@
+fileFormatVersion: 2
+guid: 55b5d35e3f984a74aa5dba3860771127
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: fbc33bd6a5704c0881dc7a9ead54089b, type: 3}
+  Parameters:
+  - Name: op
+    ParameterType: 0
+    Required: 0
+  - Name: id
+    ParameterType: 0
+    Required: 0
+  - Name: nick
+    ParameterType: 0
+    Required: 0
+  - Name: icon
+    ParameterType: 1
+    Required: 0
+  - Name: mask
+    ParameterType: 1
+    Required: 0
+  - Name: score
+    ParameterType: 1
+    Required: 0
+  - Name: drops
+    ParameterType: 1
+    Required: 0
+  Source: 1

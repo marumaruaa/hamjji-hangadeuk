@@ -1,11 +1,11 @@
 using UnityEngine;
 using System.Collections.Generic;
 
-public class HamGame:MonoBehaviour {
+public partial class HamGame:MonoBehaviour {
     Bowl game;
-    Texture2D[,] art=new Texture2D[11,4];
+    Texture2D[,] art=new Texture2D[Bowl.Seed+1,5];
     Font font;
-    Texture2D title;
+    Texture2D title,soccer;
     readonly Dictionary<int,GUIStyle> styles=new Dictionary<int,GUIStyle>();
     int current,next,best,count;
     float x=225,scale,left,top,clock;
@@ -14,42 +14,56 @@ public class HamGame:MonoBehaviour {
     Page page=Page.Home,back;
     bool guide,points;
     int pressed=-1;
-    static Rect Row(int i,float y)=>new Rect(91,y+i*80,268,61);
+    Rect Row(int i,float y)=>new Rect(91,y+i*(page==Page.Home?68:80),268,61);
     Vector2 pointer;
     struct Pop {public float x,y,time;public string text;}
     List<Pop> pops=new List<Pop>();
     void Start(){
         Application.targetFrameRate=60;
         title=Resources.Load<Texture2D>("Title");
-        for(int i=0;i<11;i++)
-            for(int pose=0;pose<(i==Bowl.Seed?1:4);pose++)
+        soccer=Resources.Load<Texture2D>("Soccer");
+        for(int i=0;i<=Bowl.Seed;i++)
+            for(int pose=0;pose<(i==Bowl.Seed?1:art.GetLength(1));pose++)
                 art[i,pose]=Resources.Load<Texture2D>("h"+i+(pose==0?"":((Bowl.Ball.Face)pose).ToString()));
         font=Resources.Load<Font>("Fonts/Jua-Regular");
-        best=PlayerPrefs.GetInt("best.v2");
+        InitProfile();best=PlayerPrefs.GetInt("best.v2");
         guide=PlayerPrefs.GetInt("guide",1)!=0;
         points=PlayerPrefs.GetInt("points",1)!=0;
     }
     void ResetGame(){
         page=Page.Play;
         clock=0;
-        game=new Bowl();
-        game.Grow=(a,p)=>{
-            best=Mathf.Max(game.score,best);
+        game=new Bowl();if(!Practice)BeginRank();
+        game.Scored=(px,py,p)=>{
+#if UNITY_EDITOR
+            if(!testing){
+#endif
+            Unlock(game.lastAward);best=Mathf.Max(game.score,best);
             PlayerPrefs.SetInt("best.v2",best);
-            if(points)pops.Add(new Pop{x=a.x,y=a.y-a.R,time=Time.time,text=(game.combo>1?game.combo+"연쇄  ":"")+"+"+p});
+#if UNITY_EDITOR
+            }
+#endif
+            if(points)pops.Add(new Pop{x=px,y=py,time=Time.time,text=(game.combo>1?game.combo+"연쇄  ":"")+"+"+p});
         };
         current=next=count=0;x=225;paused=aim=false;pops.Clear();
+#if UNITY_EDITOR
+        pressedStage=-1;
+        if(testing)count=1;
+#endif
     }
     void OnApplicationPause(bool sleep){
         if(sleep){pressed=-1;paused=game!=null;aim=false;PlayerPrefs.Save();}
     }
     void Home(){
+#if UNITY_EDITOR
+        if(testing){ToggleTest();return;}
+#endif
         game=null;paused=aim=false;page=Page.Home;
         pops.Clear();PlayerPrefs.Save();
     }
     void Options(){back=page;page=Page.Options;}
     void MenuInput(){
-        int rows=page==Page.Exit?2:page==Page.Play&&!game.Over?4:3;
+        int rows=page==Page.Home?4:page==Page.Exit?2:page==Page.Play&&!game.Over?4:3;
         float y=MenuTop();
         int target=-1;
         for(int i=0;i<rows;i++)if(Row(i,y).Contains(pointer))target=i;
@@ -60,8 +74,8 @@ public class HamGame:MonoBehaviour {
         switch(page){
             case Page.Home:
                 if(choice==0)ResetGame();
-                else if(choice==1)Options();
-                else page=Page.Exit;
+                else if(choice==1){if(page==Page.Play&&game.Over)ShowRanks();else Options();}
+                else if(choice==2)ShowRanks();else page=Page.Exit;
                 break;
             case Page.Options:
                 if(choice==0)guide=!guide;
@@ -84,19 +98,59 @@ public class HamGame:MonoBehaviour {
                 break;
             case Page.Play:
                 if(choice==0){if(game.Over)ResetGame();else paused=false;}
-                else if(choice==1)Options();
+                else if(choice==1){if(page==Page.Play&&game.Over)ShowRanks();else Options();}
                 else if(choice==2)Home();
                 else ResetGame();
                 break;
         }
     }
+    static float StageX(int i)=>38+29*i+.78f*i*i;
+#if UNITY_EDITOR
+    bool testing;
+    (Bowl game,Page page,Page back,bool paused,int current,int next,int count,float x,float clock) saved;
+    int pressedStage=-1;
+    void ToggleTest(){
+        aim=false;pressed=pressedStage=-1;pops.Clear();
+        if(!testing){
+            saved=(game,page,back,paused,current,next,count,x,clock);
+            testing=true;
+            ResetGame();
+        }else{
+            (game,page,back,paused,current,next,count,x,clock)=saved;
+            saved=default;
+            testing=false;
+        }
+    }
+    bool StageInput(){
+        if(Input.GetMouseButtonDown(0)&&new Rect(16,718,418,68).Contains(pointer)){
+            int i=0;
+            while(i<Bowl.MaxLevel&&pointer.x>(StageX(i)+StageX(i+1))*.5f)i++;
+            current=next=pressedStage=i;
+            x=Bowl.Clamp(x,Bowl.HalfWidth(i));
+            aim=false;
+        }
+        if(pressedStage<0)return false;
+        if(pointer.y<710)x=Bowl.Clamp(pointer.x,Bowl.HalfWidth(current));
+        if(!Input.GetMouseButton(0)&&game.cooldown<=0){
+            game.Drop(current,x);
+            pressedStage=-1;
+        }
+        return true;
+    }
+#endif
     void Update(){
         var area=Screen.safeArea;
         scale=Mathf.Min(area.width/450,area.height/800);
         if(scale<=0)return;
         left=area.center.x-225*scale;top=Screen.height-area.center.y-400*scale;
         pointer=new Vector2((Input.mousePosition.x-left)/scale,(Screen.height-Input.mousePosition.y-top)/scale);
-        if(Input.GetKeyDown(KeyCode.Escape)){
+#if UNITY_EDITOR
+        if(!ranks&&Input.GetKeyDown(KeyCode.F2)){ToggleTest();return;}
+#endif
+        if(ranks){RankInput();return;}if(Input.GetKeyDown(KeyCode.Escape)){
+#if UNITY_EDITOR
+            pressedStage=-1;
+#endif
             pressed=-1;aim=false;
             if(page==Page.Options)page=back;
             else if(page==Page.Home)page=Page.Exit;
@@ -109,19 +163,25 @@ public class HamGame:MonoBehaviour {
             clock+=Mathf.Min(.08f,Time.deltaTime);
             while(clock>=Bowl.Tick){game.Step();clock-=Bowl.Tick;}
         }
-        pops.RemoveAll(p=>Time.time-p.time>.8f);
+        if(game.Over&&!Practice)FinishRank();pops.RemoveAll(p=>Time.time-p.time>.8f);
+#if UNITY_EDITOR
+        if(testing&&StageInput())return;
+#endif
         if(Input.GetMouseButtonDown(0)){
             if(new Rect(373,54,56,56).Contains(pointer)){paused=true;aim=false;return;}
             aim=pointer.y>118&&pointer.y<710&&game.cooldown<=0;
         }
         if(!aim||paused||game.Over)return;
-        x=Bowl.Clamp(pointer.x,Bowl.Size[current]);
+        x=Bowl.Clamp(pointer.x,Bowl.HalfWidth(current));
         if(Input.GetMouseButtonUp(0)){
             game.Drop(current,x);aim=false;current=next;
+#if UNITY_EDITOR
+            if(testing)return;
+#endif
             count++;
             // 12 is divisible by every possible number of eligible levels (1..4).
             next=count==1 ? 1 : game.PickDrop(Random.Range(0,Bowl.SeedRollCount),Random.Range(0,100),Random.Range(0,12),current);
-            x=Bowl.Clamp(x,Bowl.Size[current]);
+            x=Bowl.Clamp(x,Bowl.HalfWidth(current));
         }
     }
     static Color C(uint rgb,float alpha=1)=>new Color((rgb>>16)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f,alpha);
@@ -137,19 +197,20 @@ public class HamGame:MonoBehaviour {
         style.normal.textColor=C(col);
         GUI.Label(new Rect(x,y,w,h),s,style);
     }
-    void Pic(int n,float cx,float cy,float r,float angle=0,Bowl.Ball.Face face=Bowl.Ball.Face.Open){
+    void Pic(int n,float cx,float cy,float r,float angle=0,Bowl.Ball.Face face=Bowl.Ball.Face.Open,float squash=0){
         var old=GUI.matrix;
-        if(angle!=0){
+        if(angle!=0||squash>0){
             // Rotate in board coordinates before applying the viewport scale and offset.
             var pivot=new Vector3(cx,cy,0);
-            GUI.matrix=old*Matrix4x4.TRS(pivot,Quaternion.Euler(0,0,angle),Vector3.one)
+            GUI.matrix=old*Matrix4x4.TRS(pivot,Quaternion.identity,new Vector3(1+.45f*squash,1-squash,1))
+                *Matrix4x4.Rotate(Quaternion.Euler(0,0,angle))
                 *Matrix4x4.Translate(-pivot);
         }
-        r*=n==10?1.32f:1.1f;
+        r*=n==Bowl.Seed?1.32f:1.1f;
         GUI.DrawTexture(new Rect(cx-r,cy-r,2*r,2*r),art[n,(int)face]);
         GUI.matrix=old;
     }
-    float MenuTop()=>page==Page.Home?452:page==Page.Exit?377:page==Page.Options?323:312;
+    float MenuTop()=>page==Page.Home?404:page==Page.Exit?377:page==Page.Options?323:312;
     void Button(int i,string text,bool primary=false){
         Rect r=Row(i,MenuTop());
         bool down=pressed==i&&r.Contains(pointer);
@@ -157,6 +218,40 @@ public class HamGame:MonoBehaviour {
         if(down)r.y+=4;
         Box(r.x,r.y,r.width,r.height,primary?berry:white,29);
         Label(r.x,r.y,r.width,r.height,text,primary?23:19,primary?white:brown);
+    }
+    void Snack(int level,float x,float y,float r,float t){
+        float cycle=Mathf.Repeat(t,3.4f);
+        float chew=cycle<2.4f?Mathf.Pow(Mathf.Sin(cycle*Mathf.PI*2.5f),2):0;
+        var face=cycle>2.48f&&cycle<3.05f?Bowl.Ball.Face.Happy:Bowl.Ball.Face.Open;
+        Pic(level,x,y-chew*1.4f,r,0,face);
+        float sy=y+r*.50f-chew*5;
+        Pic(Bowl.Seed,x,sy,r*.31f,-33+chew*10);
+        for(int d=-1;d<=1;d+=2){
+            float px=x+d*r*.225f;
+            Box(px-6,sy-4,12,11,brown,5.5f);
+            Box(px-4.5f,sy-2.5f,9,8,white,4);
+        }
+    }
+    void DrawFriends(){
+        float t=Time.unscaledTime;
+        Box(13,772,181,13,0xbd7141,7,.19f);
+        Box(260,772,178,13,0xbd7141,7,.19f);
+        // One short hop at each end of the ball's arc.
+        float phase=Mathf.Repeat(t/1.15f,2);
+        float u=Mathf.PingPong(phase,1);
+        float hopA=Mathf.Max(0,1-25*u*u);
+        float hopB=Mathf.Max(0,1-25*(1-u)*(1-u));
+        Pic(3,50,746-9*hopA,35,8+6*hopA,hopA>0?Bowl.Ball.Face.Happy:Bowl.Ball.Face.Open);
+        Pic(4,156,746-9*hopB,34,-9-6*hopB,hopB>0?Bowl.Ball.Face.Happy:Bowl.Ball.Face.Open);
+        float bx=Mathf.Lerp(78,128,u),by=731-145*u*(1-u);
+        var board=GUI.matrix;
+        GUI.matrix=board*Matrix4x4.TRS(new Vector3(bx,by),Quaternion.Euler(0,0,180*u),Vector3.one);
+        GUI.DrawTexture(new Rect(-15,-15,30,30),soccer);
+        GUI.matrix=board;
+        Snack(5,303,747,37,t);
+        Snack(1,395,743,38,t*.89f+1.3f);
+        Pic(Bowl.Seed,349,769,9,31);
+        Pic(Bowl.Seed,359,761,8,-12);
     }
     void DrawHome(){
         float blink=Time.unscaledTime%3.6f;
@@ -166,11 +261,12 @@ public class HamGame:MonoBehaviour {
         else Label(0,82,450,84,"햄찌가 한가득",38);
         Box(79,374,292,28,0xc47d46,14,.24f);
         Pic(1,110,329,59,-13);
-        Pic(3,339,328,60,14,Bowl.Ball.Face.Happy);
+        Pic(2,341,328,65,12,Bowl.Ball.Face.Happy);
         Pic(0,225,293,99,0,eyes);
-        Pic(10,78,230,15,-55);Pic(10,376,212,13,22);
+        Pic(Bowl.Seed,78,230,15,-55);Pic(Bowl.Seed,376,212,13,22);
         if(page==Page.Home){
-            Button(0,"시작하기",true);Button(1,"설정");Button(2,"종료하기");
+            DrawFriends();
+            Button(0,"시작하기",true);Button(1,"설정");Button(2,"랭킹");Button(3,"종료하기");
         }
     }
     void Dialog(){
@@ -198,18 +294,23 @@ public class HamGame:MonoBehaviour {
             Label(50,216,350,52,game.Over?"사육장이 꽉 찼어!":"잠깐 쉬는 중",25);
             Label(50,263,350,35,game.score.ToString("N0")+"점",21,berry);
             Button(0,game.Over?"한 번 더":"계속하기",true);
-            Button(1,"설정");Button(2,"시작 메뉴로");
+            Button(1,game.Over?"랭킹":"설정");Button(2,"시작 메뉴로");
             if(!game.Over)Button(3,"처음부터");
-            else Label(50,545,350,40,"최고 기록  "+best,17);
+            else {Label(50,537,350,32,"최고 기록  "+best,17);Label(38,570,374,32,Practice?"연습 모드":resultRank,15,berry);}
         }
     }
     void OnGUI(){
-        if(Event.current.type!=EventType.Repaint||scale<=0)return;
+        if(scale<=0)return;
+        if(Event.current.type!=EventType.Repaint){
+            if(ranks&&editing){GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));NameField();}
+            return;
+        }
         Box(0,0,Screen.width,Screen.height,0xffdba4);
         GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
         for(int i=-600;i<1200;i+=44){
             Box(i,-600,22,2000,white,0,.23f);Box(-600,i,1800,22,white,0,.23f);
         }
+        if(ranks){DrawRanks();return;}
         if(game==null){
             DrawHome();
             if(page!=Page.Home)Dialog();
@@ -230,7 +331,7 @@ public class HamGame:MonoBehaviour {
         }
         for(int i=30;i<420;i+=20)Box(i,231,11,3,game.danger>0?berry:0xe8af87,1);
         if(game.danger>0)Box(25,230,400*game.danger/1.6f,5,berry,2);
-        if(game.balls.Count==0){
+        if(count==0){
             Pic(0,154,391,27,-12);Label(185,367,30,48,"+",24);
             Pic(0,246,391,27,12);Label(278,367,28,48,">",22);Pic(1,340,391,35);
             Label(25,445,400,34,"좌우로 움직이고 놓아 봐!",20);
@@ -241,22 +342,26 @@ public class HamGame:MonoBehaviour {
             float px=Mathf.Lerp(a.prevX,a.visualX,blend);
             float py=Mathf.Lerp(a.prevY,a.y,blend);
             float tilt=Mathf.Lerp(a.prevAngle,a.angle,blend);
-            Pic(a.level,px,py,a.R*(1+.08f*Mathf.Sin(Mathf.Min(1,a.age*5)*Mathf.PI)),tilt,a.Eyes);
+            Pic(a.level,px,py,a.R*(1+.08f*Mathf.Sin(Mathf.Min(1,a.age*5)*Mathf.PI)),tilt,a.Eyes,
+                Mathf.Lerp(a.prevSquash,a.squash,blend));
         }
         if(game.cooldown<=0&&!game.Over){
-            float end=690;
-            foreach(var a in game.balls){
-                float dx=x-a.x,r=a.R+Bowl.Size[current];
-                if(Mathf.Abs(dx)<r)end=Mathf.Min(end,a.y-Mathf.Sqrt(r*r-dx*dx));
-            }
+            float end=guide?game.LandingY(current,x):0;
             if(guide)for(float y=206;y<end&&(aim||game.balls.Count>0);y+=15)Box(x-2,y,4,6,0xd49165,2);
-            Pic(current,x,170,Bowl.Size[current]);
+            Pic(current,x,170,Mathf.Min(35,Bowl.Size[current]));
         }
         if(points)foreach(var p in pops)Label(Mathf.Clamp(p.x,70,380)-70,p.y-30-(Time.time-p.time)*57,140,32,p.text,21,berry);
         Box(16,718,418,68,white,23);
+#if UNITY_EDITOR
+        if(testing){
+            float half=14+current*.72f;
+            Box(StageX(current)-half,724,2*half,56,0xffdaa3,16);
+            Label(8,4,90,46,"F2 테스트",13,berry);
+        }
+#endif
         if(count==0){
-            Pic(10,74,752,18);Label(97,718,310,68,"씨앗을 먹으면 한 단계 커져요!",17);
-        }else for(int i=0;i<10;i++)Pic(i,44+i*40,751,12+i*.85f);
+            Pic(Bowl.Seed,74,752,18);Label(97,718,310,68,"씨앗을 먹으면 한 단계 커져요!",17);
+        }else for(int i=0;i<=Bowl.MaxLevel;i++)Pic(i,StageX(i),751,12+i*.86f);
         if(paused||game.Over)Dialog();
     }
 }
