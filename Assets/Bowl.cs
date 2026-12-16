@@ -2,15 +2,16 @@ using System;
 using System.Collections.Generic;
 
 public class Bowl {
+    public const float Tick=1f/120;
     public static readonly int[] Size={17,22,28,35,43,52,62,73,85,98,11};
     public const int Seed=10;
-    public const int SeedPercent=5;
+    public const int SeedRollCount=500;
     public int AssistPercent => score<30 ? 70 : score<100 ? 45 : score<250 ? 20 : 0;
     int rollSide=1;
 
     // Roll for the seed first so assistance never affects its rarity.
     public int PickDrop(int seedRoll,int assistRoll,int choice,int current){
-        if(seedRoll<SeedPercent)return Seed;
+        if(seedRoll==0)return Seed;
         if(assistRoll>=AssistPercent)return choice%4;
         int mask=0;
         foreach(var a in balls){
@@ -32,10 +33,38 @@ public class Bowl {
         return choice%4;
     }
     public class Ball {
+        public enum Face {Open,Half,Blink,Happy}
+        static readonly Random expressions=new Random();
+        float nextBlink;
+        bool landed,grew;
+        public Face Eyes {
+            get {
+                if(level==Seed)return Face.Open;
+                if(grew && age<.65f)return Face.Happy;
+                if(!landed || age<nextBlink)return Face.Open;
+                float t=age-nextBlink;
+                return t<.045f || t>.145f ? Face.Half : Face.Blink;
+            }
+        }
+        public void Land(){
+            if(landed || level==Seed)return;
+            landed=true;
+            nextBlink=age+.8f+1.6f*(float)expressions.NextDouble();
+        }
+        public void Animate(){
+            if(landed && age>=nextBlink+.19f)
+                nextBlink=age+2f+3f*(float)expressions.NextDouble();
+        }
+        public void Celebrate(){age=0;grew=true;landed=false;Snapshot(true);}
+        public float prevX,prevY,prevAngle,visualX;
+        public void Snapshot(bool reset=false){
+            if(reset)visualX=x;
+            prevX=visualX;prevY=y;prevAngle=angle;
+        }
         public float x,y,vx,vy,age,angle;
         public int level;
         public float R => Size[level];
-        public Ball(int k,float px,float py){level=k;x=px;y=py;}
+        public Ball(int k,float px,float py){level=k;x=px;y=py;Snapshot(true);}
     }
     public List<Ball> balls=new List<Ball>();
     public int score,combo;
@@ -51,21 +80,24 @@ public class Bowl {
     public static float Clamp(float x,float r)=>Math.Max(25+r,Math.Min(425-r,x));
     void Bound(Ball a){
         float safe=Clamp(a.x,a.R);
-        if(safe!=a.x){a.x=safe;a.vx*=-.23f;}
+        if(safe!=a.x){
+            if((a.x-safe)*a.vx>0)a.vx*=-.23f;
+            a.x=safe;
+        }
         if(a.y>690-a.R){
+            a.Land();
             a.y=690-a.R;
-            a.vy=a.vy>70?-a.vy*.19f:0;
-            if(a.vy==0)a.vx*=.955f;
+            if(a.vy>0)a.vy=a.vy>70?-a.vy*.19f:0;
         }
     }
     public void Step(){
-        const float dt=1f/120;
+        const float dt=Tick;
         if(Over)return;
         cooldown-=dt;
         foreach(var a in balls){
-            a.age+=dt;a.vy+=1250*dt;a.vx*=.994f;
+            a.Snapshot();
+            a.age+=dt;a.Animate();a.vy+=1250*dt;a.vx*=.994f;
             a.y+=a.vy*dt;a.x+=a.vx*dt;
-            a.angle=Math.Max(-38,Math.Min(38,a.angle*.978f+a.vx*dt*38/a.R));
             Bound(a);
         }
         for(int pass=0;pass<6;pass++)
@@ -86,8 +118,9 @@ public class Bowl {
                     }
                     balls.RemoveAt(j--);
                     a.level=Math.Min(9,a.level+1);
-                    a.age=0;a.vy=-65;a.vx*=.35f;
+                    a.vy=-65;a.vx*=.35f;
                     Bound(a);
+                    a.Celebrate();
                     int points=a.level*(a.level+1)/2+Math.Min(combo,3);
                     combo++;
                     score+=points;
@@ -97,6 +130,8 @@ public class Bowl {
                 if(sq<.0001f){dy=-.01f;dx=0;sq=.0001f;}
                 float d=(float)Math.Sqrt(sq);
                 dx/=d;dy/=d;
+                if(dy>.45f)a.Land();
+                if(dy<-.45f)b.Land();
                 float wa=b.R*b.R/(a.R*a.R+b.R*b.R),wb=1-wa;
                 float p=total-d;
                 a.x-=dx*p*wa;a.y-=dy*p*wa;
@@ -122,7 +157,15 @@ public class Bowl {
             Bound(a);
         }
         bool high=false;
-        foreach(var a in balls)if(a.age>.85f&&a.y-a.R<232)high=true;
+        foreach(var a in balls){
+            // Friction applies once per tick, independent of contact count.
+            if(a.y>=690-a.R-.01f && a.vy==0)a.vx*=.955f;
+            // Ease horizontal contact corrections without changing the collision geometry.
+            float lag=Math.Min(4f,a.R*.15f);
+            a.visualX=a.x-Math.Max(-lag,Math.Min(lag,(a.x-a.prevX)*.62f));
+            a.angle=Math.Max(-38,Math.Min(38,a.angle*.978f+(a.visualX-a.prevX)*38/a.R));
+            if(a.age>.85f&&a.y-a.R<232)high=true;
+        }
         danger=high?danger+dt:0;
     }
 }
