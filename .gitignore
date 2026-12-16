@@ -1,0 +1,12 @@
+/Library/
+/Temp/
+/Logs/
+/UserSettings/
+/Build/
+/obj/
+*.exe
+*.log
+*.sln
+*.csproj
+.vs/
+
