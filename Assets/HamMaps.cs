@@ -43,14 +43,24 @@ public partial class HamGame {
     uint ActionInk=>Camp?0x302e55u:white;
     uint OutlineColor=>SpaceMap?0x8973eau:Ocean?0x42b8beu:Camp?0x99ace5u:Garden?0xef90b1u:0xb37753u;
     static int Goal(Theme map)=>map==Theme.Space?10000:map==Theme.Ocean?4500:map==Theme.Camp?2000:map==Theme.Garden?500:0;
-    bool CanApplyMap=>previewMap!=Theme.Upcoming&&best>=Goal(previewMap);
+    bool MapUnlocked(Theme map){
+        if(map==Theme.Upcoming)return false;
+#if UNITY_EDITOR
+        if(seedWallet.Owns(map))return true;
+#endif
+        return best>=Goal(map);
+    }
+    bool CanApplyMap=>MapUnlocked(previewMap);
     Texture2D campSky,campBowl;
     Texture2D oceanSky,oceanBowl,bubble,jelly,fish;
     Texture2D gardenSky,gardenBowl,petal;
     string TMaps=>L("맵 선택","Choose map","マップ選択");
     void InitMaps(){
+#if UNITY_EDITOR
+        LoadTestSeeds();
+#endif
         int id=PlayerPrefs.GetInt("ham.map",PlayerPrefs.GetInt("ham.garden",0)==1?1:0);
-        selectedMap=id>=0&&id<MapCount&&best>=Goal((Theme)id)?(Theme)id:Theme.Home;
+        selectedMap=id>=0&&id<MapCount&&MapUnlocked((Theme)id)?(Theme)id:Theme.Home;
         spaceRocket=Resources.Load<Texture2D>("SpaceRocket");
         spaceSky=Resources.Load<Texture2D>("Space");
         spaceBowl=Resources.Load<Texture2D>("SpaceBowl");
@@ -147,12 +157,25 @@ public partial class HamGame {
     Rect MapButton(int i)=>i<2?new Rect(i==0?59:331,460,60,54):new Rect(previewMap==Theme.Upcoming?143:i==2?55:231,593,164,57);
     int MapButtonCount=>previewMap==Theme.Upcoming?3:4;
     void MapInput(){
+#if UNITY_EDITOR
+        if(Input.GetMouseButtonDown(0)&&SeedBalanceRect.Contains(pointer)){
+            pressed=4;return;
+        }
+        if(pressed==4&&Input.GetMouseButtonUp(0)){
+            pressed=-1;
+            if(SeedBalanceRect.Contains(pointer))OpenSeeds(false);
+            return;
+        }
+#endif
         if(Input.GetKeyDown(KeyCode.Escape)){pressed=-1;page=Page.Home;return;}
         int hit=-1;
         for(int i=0;i<MapButtonCount;i++)if(MapButton(i).Contains(pointer))hit=i;
         if(Input.GetMouseButtonDown(0))pressed=hit;
         if(!Input.GetMouseButtonUp(0))return;
         int choice=pressed;pressed=-1;
+#if UNITY_EDITOR
+        if(choice==3&&hit==3&&!CanApplyMap&&SeedCost(previewMap)>0){OpenSeeds(true);return;}
+#endif
         if(choice<0||choice!=hit||choice==3&&!CanApplyMap)return;
         Sound("Tap",.34f);
         if(choice<2){previewMap=NextPreview(previewMap,choice==0?-1:1);return;}
@@ -173,7 +196,11 @@ public partial class HamGame {
         uint light=SpaceMap||Ocean?SoftColor:Camp?0xe1e2ffu:Garden?0xffdae6u:0xffdfaa;
         Box(32,404,386,275,0x814457,32,.25f);
         Box(32,398,386,275,SpaceMap||Ocean?PanelColor:white,32);
+#if UNITY_EDITOR
+        DrawSeedBalance(accent,light);
+#else
         Label(50,408,350,42,TMaps,20,accent);
+#endif
         if(previewMap==Theme.Upcoming){
             Label(119,455,212,63,L("업데이트 예정","Coming Soon","近日公開"),24,accent);
             Label(42,519,366,35,L("새로운 맵을 준비하고 있어요!","A new map is on the way!","新しいマップを準備中だよ！"),16,InkColor);
@@ -182,11 +209,22 @@ public partial class HamGame {
         for(int i=0;i<MapButtonCount;i++){
             var r=MapButton(i);
             bool disabled=i==3&&!CanApplyMap;
+#if UNITY_EDITOR
+            if(disabled&&SeedCost(previewMap)>0){
+                Box(r.x,r.y,r.width,r.height,accent,22);
+                Pic(Bowl.Seed,r.x+23,r.y+28,12);
+                Label(r.x+40,r.y,116,r.height,SeedText(SeedCost(previewMap)),17,white);
+                continue;
+            }
+#endif
             if(pressed==i&&!disabled)r.y+=3;
             Box(r.x,r.y,r.width,r.height,disabled?0xe9ded9u:i==3?accent:light,22);
             string text=i==0?"<":i==1?">":i==2?TBack:disabled?TLocked:L("적용하기","Apply","決定");
             Label(r.x,r.y,r.width,r.height,text,i<2?26:18,i==3&&!disabled?white:brown);
         }
+#if UNITY_EDITOR
+        if(seedDialog)DrawSeedDialog();
+#endif
     }
     void DrawMapDetails(uint accent,uint light){
         int goal=Goal(previewMap);

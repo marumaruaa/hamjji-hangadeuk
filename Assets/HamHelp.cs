@@ -3,7 +3,21 @@ using UnityEngine;
 public partial class HamGame {
     int helpTab;
     Rect HelpButton=>new Rect(198,694,54,54);
-    Rect HelpControl(int i)=>i==3?new Rect(86,691,278,57):new Rect(30+i*132,125,126,52);
+    const string FeedbackEmail="whwjdgns1130@gmail.com";
+    Rect HelpControl(int i)=>i switch {
+        3=>new Rect(31,688,130,58),
+        4=>new Rect(169,688,250,58),
+        _=>new Rect(30+i*132,125,126,52)
+    };
+    bool feedbackOpen;
+    float copiedUntil;
+    static readonly Rect FeedbackLink=new Rect(54,392,342,62);
+    static readonly Rect FeedbackCopy=new Rect(54,480,165,54);
+    static readonly Rect FeedbackClose=new Rect(231,480,165,54);
+    void ComposeFeedback(){
+        string subject=L("햄찌가 한가득 피드백","Hamster Game Feedback","ハムちゃんゲームへのご意見");
+        Application.OpenURL("mailto:"+FeedbackEmail+"?subject="+System.Uri.EscapeDataString(subject));
+    }
     void DrawHelpButton(){
         var r=HelpButton;
         Box(r.x,r.y+4,54,54,OutlineColor,27);
@@ -12,15 +26,32 @@ public partial class HamGame {
         Label(r.x,r.y,54,54,"?",29,AccentColor);
     }
     void HelpInput(){
+        if(feedbackOpen){
+            if(Input.GetKeyDown(KeyCode.Escape)){feedbackOpen=false;pressed=-1;return;}
+            int action=FeedbackLink.Contains(pointer)?0:FeedbackCopy.Contains(pointer)?1:FeedbackClose.Contains(pointer)?2:-1;
+            if(Input.GetMouseButtonDown(0))pressed=action;
+            if(!Input.GetMouseButtonUp(0))return;
+            bool activate=action>=0&&action==pressed;
+            pressed=-1;
+            if(!activate)return;
+            Sound("Tap",.34f);
+            if(action==0)ComposeFeedback();
+            else if(action==1){
+                GUIUtility.systemCopyBuffer=FeedbackEmail;
+                copiedUntil=Time.unscaledTime+2;
+            }else feedbackOpen=false;
+            return;
+        }
         if(Input.GetKeyDown(KeyCode.Escape)){pressed=-1;page=Page.Home;return;}
         int hit=-1;
-        for(int i=0;i<4;i++)if(HelpControl(i).Contains(pointer))hit=i;
+        for(int i=0;i<5;i++)if(HelpControl(i).Contains(pointer))hit=i;
         if(Input.GetMouseButtonDown(0))pressed=hit;
         if(!Input.GetMouseButtonUp(0))return;
         int choice=pressed;pressed=-1;
         if(choice<0||choice!=hit)return;
         Sound("Tap",.34f);
         if(choice==3){page=Page.Home;return;}
+        if(choice==4){feedbackOpen=true;copiedUntil=0;return;}
         helpTab=choice;
         if(helpTab==2)LoadRoomArt();
     }
@@ -28,15 +59,30 @@ public partial class HamGame {
         Box(14,39,422,728,OutlineColor,34);
         Box(17,42,416,722,PanelColor,31);
         Label(40,54,370,57,L("햄찌 도움말","Hamster Guide","ハムちゃんガイド"),28,InkColor);
-        for(int i=0;i<4;i++){
+        for(int i=0;i<5;i++){
             var r=HelpControl(i);
             string caption=i==0?L("게임 방법","How to play","遊び方"):
-                i==1?L("맵 해금","Maps","マップ解放"):i==2?RoomTitle:TBack;
-            Chip(r.x,r.y,r.width,r.height,caption,i==helpTab||i==3);
+                i==1?L("맵 해금","Maps","マップ解放"):i==2?RoomTitle:i==3?TBack:
+                L("개발자에게 메일 보내기","Email the developer","開発者にメールを送る");
+            Chip(r.x,r.y,r.width,r.height,caption,i==helpTab||i==4);
         }
         if(helpTab==0)PlayGuide();
         else if(helpTab==1)MapGuide();
         else RoomGuide();
+        if(feedbackOpen)DrawFeedback();
+    }
+    void DrawFeedback(){
+        Box(-600,-600,1800,2000,0x24162f,0,.56f);
+        Box(28,235,394,330,OutlineColor,30);
+        Box(33,240,384,320,PanelColor,26);
+        Pic(0,225,232,39,0,Bowl.Ball.Face.Happy);
+        Label(46,280,358,42,L("개발자에게 피드백을 보내 주세요!","Share your feedback!","ご意見をお聞かせください！"),21,AccentColor);
+        Label(45,324,360,29,L("좋았던 점이나 불편했던 점을 들려주세요.","What did you enjoy? What could be better?","楽しかった点や気になった点を教えてね。"),15,InkColor);
+        Label(45,353,360,29,L("아래 주소를 누르면 메일 앱이 열려요.","Tap the address to open your mail app.","下のアドレスを押すとメールアプリが開きます。"),15,InkColor);
+        void ButtonAt(Rect r,string title,bool active=false)=>Chip(r.x,r.y,r.width,r.height,title,active);
+        ButtonAt(FeedbackLink,FeedbackEmail,true);
+        ButtonAt(FeedbackCopy,Time.unscaledTime<copiedUntil?L("복사했어요!","Copied!","コピーしました！"):L("주소 복사","Copy address","アドレスをコピー"));
+        ButtonAt(FeedbackClose,L("닫기","Close","閉じる"));
     }
     void GuideRow(int y,string title,string line1,string line2){
         Box(31,y,388,107,CardColor,19);
@@ -76,7 +122,7 @@ public partial class HamGame {
             else GUI.DrawTextureWithTexCoords(new Rect(44,y+6,88,52),map==Theme.Space?spaceSky:map==Theme.Ocean?oceanSky:map==Theme.Garden?gardenSky:campSky,map==Theme.Space?new Rect(.55f,.67f,.45f,.29f):new Rect(0,.11f,.69f,.274f));
             Label(142,y,264,28,MapName(map),19,InkColor);
             string status=goal==0?L("기본 제공","Available from the start","最初から遊べます"):
-                ScoreText(goal.ToString("N0"))+" · "+(best>=goal?L("해금 완료","Unlocked","解放済み"):TLocked);
+                ScoreText(goal.ToString("N0"))+" · "+(MapUnlocked(map)?L("해금 완료","Unlocked","解放済み"):TLocked);
             Label(142,y+26,264,23,status,15,AccentColor);
             if(goal>0){
                 Box(164,y+52,220,6,SoftColor,3);

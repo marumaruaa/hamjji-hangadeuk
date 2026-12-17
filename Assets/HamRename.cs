@@ -13,10 +13,34 @@ public partial class HamGame {
     float deadline;
     RewardedAd rewardAd;
     SynchronizationContext unityThread;
-    bool NeedsAd=>draft!=profile.nick&&PlayerPrefs.GetInt("ham.nameSet")!=0;
+    const int RenamePrice=500;
+#if UNITY_EDITOR
+    const string WeekKey="ham.editor.renameAd.weekKst";
+#else
+    const string WeekKey="ham.renameAd.weekKst";
+#endif
+    bool choosingRename;
+    bool NeedsRename=>draft!=profile.nick&&PlayerPrefs.GetInt("ham.nameSet")!=0;
+    static int RenameWeek(DateTime utc){
+        var date=utc.AddHours(9).Date;
+        var monday=date.AddDays(-(((int)date.DayOfWeek+6)%7));
+        return monday.Year*10000+monday.Month*100+monday.Day;
+    }
+    bool AdAvailable=>PlayerPrefs.GetInt(WeekKey,0)<RenameWeek(DateTime.UtcNow);
+    string WeeklyReset=>L("매주 월요일 0시 초기화 (한국 시간)","Resets Mondays at 00:00 KST","毎週月曜 0時にリセット（韓国時間）");
+    string AdUsed=>L("이번 주 광고 변경 완료","Weekly ad already used","今週の広告は利用済み");
+    string OptionsHint {
+        get{
+#if UNITY_EDITOR
+            return AdAvailable?L("500씨앗 또는 주 1회 광고로 변경","500 seeds or one ad per week","500粒または週1回の広告で変更"):
+                L("이번 주 광고 사용 완료 · 500씨앗으로 변경 가능","Ad used · Rename for 500 seeds","今週の広告は利用済み・500粒で変更可能");
+#else
+            return AdAvailable?L("주 1회 광고를 끝까지 보고 변경","Watch a full ad once a week","週1回、広告を最後まで見て変更"):WeeklyReset;
+#endif
+        }
+    }
     string WatchLabel=>L("광고 보고 변경","Watch & rename","広告を見て変更");
-    string RenameHint=>renameMessage!=""?renameMessage:
-        L("광고 한 편을 끝까지 보면 이름이 바뀌어요","Watch one full ad to change your name.","広告を1本最後まで見ると名前を変更できます");
+    string RenameHint=>renameMessage!=""?renameMessage:OptionsHint;
     string AdError=>L("광고를 불러오지 못했어요. 다시 시도해 주세요","Ad unavailable. Please try again.","広告を読み込めません。もう一度お試しください");
     void SaveProfile(string nick,int icon){
         if(!Valid(nick))return;
@@ -26,10 +50,55 @@ public partial class HamGame {
         if(Linked)queue=Send(queue,"save","");
         ShowRanks();
     }
-    void StartRename(){
-        if(renaming||privacyBusy||!Valid(draft))return;
-        
+    bool PendingValid=>editing&&ranks&&!PreviewOnly&&NeedsRename&&draft==pendingName&&selected==pendingIcon&&Valid(pendingName);
+    void OpenRenameChoice(){
         pendingName=draft;pendingIcon=selected;
+        choosingRename=true;renameMessage="";pressed=-1;
+    }
+    static readonly Rect RenameAdButton=new Rect(58,424,334,60);
+    static readonly Rect RenameSeedButton=new Rect(58,535,334,60);
+    static readonly Rect RenameBack=new Rect(100,686,250,58);
+    void DrawRenameChoice(){
+        Label(30,61,390,45,L("닉네임 변경","Change nickname","名前の変更"),26,InkColor);
+        Pic(pendingIcon,225,178,53);
+        Label(30,240,390,42,pendingName,24,AccentColor);
+#if UNITY_EDITOR
+        DrawProfileSeeds(132,295);
+#endif
+        Label(32,362,386,42,OptionsHint,17,InkColor);
+        void Option(Rect rect,string title,bool active)=>Chip(rect.x,rect.y,rect.width,rect.height,title,active);
+        Option(RenameAdButton,AdAvailable?WatchLabel:AdUsed,AdAvailable);
+        Label(32,486,386,36,WeeklyReset,15,InkColor);
+#if UNITY_EDITOR
+        bool enough=seedWallet.balance>=RenamePrice;
+        Option(RenameSeedButton,enough?L("500씨앗 쓰고 변경","Spend 500 seeds","500粒で変更"):L("씨앗 부족 · 가상 충전","Not enough · Test top-up","種が不足・仮チャージ"),true);
+        Label(30,601,390,38,enough?L("변경 후 ","After change: ","変更後 ")+SeedText(seedWallet.balance-RenamePrice):
+            L("더 필요한 씨앗 ","Still needed: ","不足 ")+SeedText(RenamePrice-seedWallet.balance),16,InkColor);
+#endif
+        Option(RenameBack,TCancel,false);
+    }
+    void ChoiceInput(bool click,bool escape){
+        int hit=RenameBack.Contains(pointer)?0:RenameAdButton.Contains(pointer)&&AdAvailable?1:-1;
+#if UNITY_EDITOR
+        if(RenameSeedButton.Contains(pointer))hit=2;
+#endif
+        if(Input.GetMouseButtonDown(0))pressed=hit;
+        if(!escape&&!click)return;
+        int choice=pressed;pressed=-1;
+        if(escape||!PendingValid){choosingRename=false;return;}
+        if(choice<0||choice!=hit)return;
+        choosingRename=false;
+        if(choice==1){StartRename();return;}
+#if UNITY_EDITOR
+        if(choice==2){
+            if(!seedWallet.SpendRename()){choosingRename=true;OpenSeeds(false);return;}
+            PlayerPrefs.SetString(TestSeedKey,JsonUtility.ToJson(seedWallet));
+            SaveProfile(pendingName,pendingIcon);
+        }
+#endif
+    }
+    void StartRename(){
+        if(renaming||privacyBusy||!AdAvailable||!PendingValid)return;
         renaming=true;renameMessage="";deadline=Time.realtimeSinceStartup+25;
         int id=++attempt;
         unityThread=SynchronizationContext.Current;
@@ -76,10 +145,13 @@ public partial class HamGame {
     }
     void FinishRename(int id,bool earned,string reason){
         if(!renaming||attempt!=id)return;
-        bool ok=earned&&showing&&editing&&ranks&&draft==pendingName&&Valid(pendingName);
+        bool ok=earned&&showing&&PendingValid&&AdAvailable;
         renaming=showing=false;
         rewardAd?.Destroy();rewardAd=null;
-        if(ok)SaveProfile(pendingName,pendingIcon);
+        if(ok){
+            PlayerPrefs.SetInt(WeekKey,RenameWeek(DateTime.UtcNow));
+            SaveProfile(pendingName,pendingIcon);
+        }
         else renameMessage=reason!=""?reason:L("닉네임은 그대로예요","Name unchanged.","名前は変更されませんでした");
     }
     void OnDestroy(){attempt++;rewardAd?.Destroy();}
@@ -98,6 +170,7 @@ public partial class HamGame {
     bool RenameInput(){
         if(privacyBusy)return true;
         bool click=Input.GetMouseButtonUp(0),escape=Input.GetKeyDown(KeyCode.Escape);
+        if(choosingRename){ChoiceInput(click,escape);return true;}
         if(!renaming){
             if(editing&&click&&PrivacyRequired&&new Rect(137,661,176,40).Contains(pointer)){
                 privacyBusy=true;

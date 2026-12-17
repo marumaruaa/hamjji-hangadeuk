@@ -13,7 +13,7 @@ public partial class HamGame {
     bool previewAllHamsters;
     int VisibleMask=>previewAllHamsters?(1<<(Bowl.MaxLevel+1))-1:profile.mask;
     void ToggleHamsterPreview(){
-        if(renaming||privacyBusy)return;
+        if(renaming||choosingRename||privacyBusy)return;
         previewAllHamsters=!previewAllHamsters;
         if(!previewAllHamsters&&PreviewOnly)selected=profile.icon;
         if(room!=null){
@@ -151,6 +151,18 @@ public partial class HamGame {
         }
     }
     Rect Slot(int i)=>new Rect(42+i%4*94,276+i/4*96,84,86);
+    void DrawFriendTeaser(Rect r){
+        Box(r.x,r.y,r.width,r.height,CardColor,18);
+        float x=r.center.x,y=r.y;
+        for(int side=-1;side<=1;side+=2)
+            Box(x+side*14-7,y+7,14,14,AccentColor,7);
+        Box(x-21,y+12,42,33,AccentColor,16);
+        Label(x-18,y+11,36,32,"?",19,PanelColor);
+        Glint(x-29,y+27,5);
+        Glint(x+28,y+15,6);
+        Label(r.x+3,y+46,78,18,L("새 친구가","New friend","新しい友だち"),13,InkColor);
+        Label(r.x+3,y+64,78,18,L("오고 있어요!","on the way!","もうすぐ！"),13,InkColor);
+    }
     void RankInput(){
         if(room!=null){RoomInput();return;}
         if(RenameInput())return;
@@ -163,7 +175,7 @@ public partial class HamGame {
             if(Hit(296,152,110,54))draft=RandomNick();
             for(int i=0;i<11;i++)if(Slot(i).Contains(pointer)&&(VisibleMask&(1<<i))!=0)selected=i;
             if(Hit(237,713,185,58)&&!PreviewOnly&&Valid(draft)){
-                if(NeedsAd)StartRename();else SaveProfile(draft,selected);
+                if(NeedsRename)OpenRenameChoice();else SaveProfile(draft,selected);
             }
             return;
         }
@@ -197,21 +209,37 @@ public partial class HamGame {
         if(room!=null){DrawRoom();return;}
         if(CurrentMap!=Theme.Home)Box(11,13,428,774,OutlineColor,35);
         Box(14,16,422,768,PanelColor,32);
+#if UNITY_EDITOR
+        if(seedDialog){DrawSeedDialog();return;}
+#endif
+        if(choosingRename){DrawRenameChoice();return;}
         if(renaming){DrawRename();return;}
         if(editing){
             Label(30,29,210,52,TMyHam,28,InkColor);
-            Box(266,29,145,52,Camp?0xc1caffu:Garden?0xffbad4u:SoftColor,18);
+            uint roomButton=CurrentMap switch {
+                Theme.Garden=>0xff96beu,
+                Theme.Camp=>0x9faefau,
+                Theme.Ocean=>0x63d2ceu,
+                Theme.Space=>0xb19afau,
+                _=>0xffbf80u
+            };
+            Box(266,29,145,52,roomButton,18);
             Label(266,29,145,52,RoomTitle,18,Camp?0x302e55u:InkColor);
         }else Label(0,29,450,49,TBoard,30,InkColor);
         Chip(28,713,185,58,editing?TCancel:TProfile);
         if(!editing)Chip(237,713,185,58,TBack,true);
         if(editing){
+#if UNITY_EDITOR
+            Label(43,96,175,38,TName,20,InkColor);
+            DrawProfileSeeds(221,92);
+#else
             Label(0,96,450,38,TName,20,InkColor);
+#endif
             NameField();Chip(296,152,110,54,TRandom);
             var result=names.Check(draft);
             bool valid=result==NicknameFilter.Result.Allowed;
             if(PreviewOnly)Chip(237,713,185,58,L("미리보기 전용","Preview only","プレビュー専用"));
-            else if(valid)Chip(237,713,185,58,NeedsAd?WatchLabel:TSave,true);
+            else if(valid)Chip(237,713,185,58,NeedsRename?L("변경 방법 선택","Rename options","変更方法"):TSave,true);
             else{
                 Box(237,713,185,58,Camp?0x393c57u:Garden?0xeedee5u:0xeadfd0u,18);
                 Label(237,713,185,58,L("저장 불가","Can't save","保存できません"),18,Camp?0xc5c7dcu:0x705e57u);
@@ -228,9 +256,10 @@ public partial class HamGame {
                 Label(r.x,r.y+55,84,28,LevelText(i+1),14,InkColor);
                 if(!open)Label(r.x,r.y,84,56,TLocked,16,InkColor);
             }
+            DrawFriendTeaser(Slot(11));
             float gridBottom=Slot(Bowl.MaxLevel).yMax;
             float bottom=PrivacyRequired?657:707;
-            bool showNotice=!PreviewOnly&&valid&&(NeedsAd||renameMessage!="");
+            bool showNotice=!PreviewOnly&&valid&&(NeedsRename||renameMessage!="");
             if(showNotice){
                 bottom-=30;
                 Label(32,bottom,386,30,RenameHint,15,InkColor);

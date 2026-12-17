@@ -159,6 +159,7 @@ public partial class HamGame:MonoBehaviour {
         left=area.center.x-225*scale;top=Screen.height-area.center.y-400*scale;
         pointer=new Vector2((Input.mousePosition.x-left)/scale,(Screen.height-Input.mousePosition.y-top)/scale);
 #if UNITY_EDITOR
+        if(seedDialog){SeedInput();return;}
         if(Input.GetKeyDown(KeyCode.F4))ToggleHamsterPreview();
         if(ranks&&room!=null&&Input.GetKeyDown(KeyCode.F5)){
             if(Camp||Ocean||SpaceMap)room.StartRoomEvent();
@@ -369,7 +370,7 @@ public partial class HamGame:MonoBehaviour {
     void OnGUI(){
         if(scale<=0)return;
         if(Event.current.type!=EventType.Repaint){
-            if(ranks&&editing&&!renaming&&room==null){GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));NameField();}
+            if(ranks&&editing&&!renaming&&!choosingRename&&room==null){GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));NameField();}
             return;
         }
         Box(0,0,Screen.width,Screen.height,SpaceMap?0x181640u:Ocean?0x16577au:Camp?0x22234cu:Garden?0xffd7e3u:0xffdba4u);
