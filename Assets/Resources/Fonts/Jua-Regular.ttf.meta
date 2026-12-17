@@ -10,7 +10,8 @@ TrueTypeFontImporter:
   includeFontData: 1
   fontNames:
   - Jua
-  fallbackFontReferences: []
+  fallbackFontReferences:
+  - {fileID: 12800000, guid: bca478f0632f4cfbaaae6dcfcd39e285, type: 3}
   customCharacters: 
   fontRenderingMode: 0
   ascentCalculationMode: 1

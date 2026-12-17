@@ -1,0 +1,18 @@
+# contains = 부분 일치, exact = 전체 일치, prefix = 시작 부분, allow = 원문 전체 예외
+# 욕설 및 비하
+contains 씨발 시발 씨팔 시팔 씹새 씹년 씹놈 개새끼 개새기 개색기 개자식 병신 븅신 등신새끼 좆 엿먹 지랄 꺼져 죽어버려 느금마 니애미 애미뒤 빡대가리 한남충 김치녀 짱깨 쪽바리 맘충
+contains fuck shit bitch asshole bullshit motherfucker cunt dickhead bastard nigger nigga faggot retard
+contains くそやろう くそったれ ばかやろう 馬鹿野郎 死ね しねよ 殺す ころすぞ きもい きちがい
+exact 바보 멍청이 18놈 18년 ass dick idiot whore slut くそ ばか 馬鹿 あほ しね
+# 성인용 표현
+contains 섹스 쎅스 섹쓰 쎅쓰 섹시녀 야동 야사짤 음란 포르노 성인방 성인물 조건만남 강간 자위행위 성기노출 자지 보지년 딜도 오나홀 노모야동
+contains porn hentai blowjob handjob gangbang xxxsex sexting sexcam onlyfans pussy cumshot nudephoto
+contains せっくす えっち動画 えろ動画 ぽるの ちんぽ ちんこ まんこ おっぱい れいぷ 性交 援助交際 風俗 裸体
+exact 19금 야사 보지 자위 음경 질내 sex sexy xxx nude nudes anal oral penis vagina dildo boobs cum えろ えっち
+# 사칭 및 홍보
+contains 운영자 관리자 운영팀 운영진 공식계정 고객센터 게임마스터 admin gamemaster moderator 運営 管理者 公式あかうんと げーむますたー
+prefix 공식햄찌 햄찌공식 gm햄찌 햄찌gm
+exact gm staff official support 公式
+contains 불법도박 도박사이트 카지노 토토사이트 사설토토 먹튀검증 꽁머니 대리충전 대출문의 성인광고 casino betting sportsbook onlinebet かじの 闇金 賭博
+exact 토토 도박 대출
+allow 시발점

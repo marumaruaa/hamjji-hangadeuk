@@ -6,7 +6,6 @@ using Unity.Services.Leaderboards;
 using Unity.Services.Leaderboards.Models;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using System.Text.RegularExpressions;
 
 public partial class HamGame {
 #if UNITY_EDITOR
@@ -19,18 +18,34 @@ public partial class HamGame {
         public int icon,mask=1;
     }
     Profile profile=new Profile();
+    NicknameFilter names;
+    void CheckExistingName(){
+        if(Valid(profile.nick))return;
+        profile.nick="Ham"+Random.Range(1000,10000);
+        PlayerPrefs.SetInt("ham.nameSet",0);
+        PlayerPrefs.SetInt("ham.dirty",1);
+    }
     string draft,notice,resultRank,session;
     int selected,offset,request;
     bool ranks,editing,weekly;
     List<LeaderboardEntry> entries=new List<LeaderboardEntry>();
     LeaderboardEntry mine;
     Task queue=Task.CompletedTask;
-    string RandomNick()=>new[]{"말랑","포근","동글","통통","반짝"}[Random.Range(0,5)]+
-        new[]{"찹쌀","인절미","햄찌","콩떡","모찌"}[Random.Range(0,5)]+Random.Range(10,100);
+    string RandomNick(){
+        int a=Random.Range(0,5),b=Random.Range(0,5),n=Random.Range(10,100);
+        if(EN)return new[]{"Tiny","Cozy","Puff","Moch","Mini"}[a]+new[]{"Ham","Bean","Bun","Paw","Pop"}[b]+n;
+        if(JP)return new[]{"もち","ふわ","ころ","ぷに","まる"}[a]+new[]{"ハム","まめ","もち","プリン","りす"}[b]+n;
+        return new[]{"말랑","포근","동글","통통","반짝"}[a]+new[]{"찹쌀","인절미",THam,"콩떡","모찌"}[b]+n;
+    }
     void InitProfile(){
+        names=new NicknameFilter(Resources.Load<TextAsset>("NicknameRules").text);
+        if(!PlayerPrefs.HasKey("ham.nameSet")){
+            PlayerPrefs.SetInt("ham.nameSet",PlayerPrefs.HasKey("ham.nick")?1:0);
+        }
         profile.nick=PlayerPrefs.GetString("ham.nick",RandomNick());
         profile.mask=PlayerPrefs.GetInt("ham.mask",1)|1;
         profile.icon=PlayerPrefs.GetInt("ham.icon",0);
+        CheckExistingName();
         SaveLocal();
         if(Linked)queue=Sync(queue);
     }
@@ -61,18 +76,19 @@ public partial class HamGame {
             if(!this||p==null||string.IsNullOrEmpty(p.nick))return;
             profile.mask|=p.mask;
             if(PlayerPrefs.GetInt("ham.dirty")==0){profile.nick=p.nick;profile.icon=p.icon;}
+            CheckExistingName();
             SaveLocal();
         }catch(System.Exception e){Debug.LogWarning("프로필 연결 실패 "+e.GetType().Name);}
     }
     void BeginRank(){
         session=System.Guid.NewGuid().ToString("N");
-        resultRank="기기 기록만 저장";
+        resultRank=TLocal;
         if(Linked)queue=Send(queue,"start",session);
     }
     void FinishRank(){
         PlayerPrefs.Save();
         if(!Linked||game.score==0)return;
-        resultRank="순위 확인 중";
+        resultRank=TChecking;
         queue=Send(queue,"finish",session,game.score,count);
     }
     async Task Send(Task before,string op,string id,int score=0,int drops=0){
@@ -87,17 +103,21 @@ public partial class HamGame {
             var own=nearby.Find(a=>a.PlayerId==AuthenticationService.Instance.PlayerId);
             if(own==null||id!=session)return;
             var prev=nearby.Find(a=>a.Rank==own.Rank-1);
-            resultRank="전체 "+(own.Rank+1)+"위"+(prev==null?"":"   앞 순위 추월까지 "+(prev.Score-own.Score+1)+"점");
+            resultRank=TAll+" "+RankText(own.Rank+1);
+            if(prev!=null){
+                var gap=prev.Score-own.Score+1;
+                resultRank+=L("   앞 순위 추월까지 "+gap+"점","   "+gap+" pts to move up","   あと"+gap+"点でランクアップ");
+            }
         }catch(System.Exception e){
-            if(op=="finish"&&session==id)resultRank="온라인 순위 확인 실패";
+            if(op=="finish"&&session==id)resultRank=TRankError;
             Debug.LogWarning("랭킹 "+op+" "+e.GetType().Name);
         }
     }
     async void ShowRanks(){
         int token=++request;
         ranks=true;offset=0;entries.Clear();mine=null;
-        notice="랭킹을 불러오는 중";
-        if(!Linked){notice="클라우드 연결 전이에요";return;}
+        notice=TLoading;
+        if(!Linked){notice=TOffline;return;}
         string board=weekly?"ham_week":"ham_all";
         try{
             await queue;
@@ -105,7 +125,7 @@ public partial class HamGame {
             var list=(await LeaderboardsService.Instance.GetScoresAsync(board,
                 new GetScoresOptions{Limit=100,IncludeMetadata=true})).Results;
             if(!this||token!=request)return;
-            entries=list;notice=list.Count==0?"첫 기록을 남겨 보세요":"";
+            entries=list;notice=list.Count==0?TFirst:"";
             string uid=AuthenticationService.Instance.PlayerId;
             mine=list.Find(a=>a.PlayerId==uid);
             if(mine==null&&list.Count>=100){
@@ -113,35 +133,36 @@ public partial class HamGame {
                 if(token==request)mine=own.Find(a=>a.PlayerId==uid);
             }
         }catch(System.Exception e){
-            if(token==request)notice="연결 실패 · 탭을 눌러 재시도";
+            if(token==request)notice=TRetry;
             Debug.LogWarning("랭킹 조회 "+e.GetType().Name);
         }
     }
     Rect Slot(int i)=>new Rect(42+i%4*94,276+i/4*96,84,86);
     void RankInput(){
+        if(room!=null){RoomInput();return;}
+        if(RenameInput())return;
         if(Input.GetKeyDown(KeyCode.Escape)){if(editing)editing=false;else ranks=false;return;}
         if(!Input.GetMouseButtonUp(0))return;
         bool Hit(int a,int b,int w,int h)=>new Rect(a,b,w,h).Contains(pointer);
-        if(Hit(28,713,185,58)){if(editing)editing=false;else ranks=false;return;}
         if(editing){
+            if(Hit(28,713,185,58)){editing=false;return;}
+            if(Hit(266,29,145,52)){OpenRoom();return;}
             if(Hit(296,152,110,54))draft=RandomNick();
             for(int i=0;i<11;i++)if(Slot(i).Contains(pointer)&&(profile.mask&(1<<i))!=0)selected=i;
             if(Hit(237,713,185,58)&&Valid(draft)){
-                profile.nick=draft;profile.icon=selected;editing=false;
-                PlayerPrefs.SetInt("ham.dirty",1);SaveLocal();
-                if(Linked)queue=Send(queue,"save","");
-                ShowRanks();
+                if(NeedsAd)StartRename();else SaveProfile(draft,selected);
             }
             return;
         }
-        if(Hit(237,713,185,58)){draft=profile.nick;selected=profile.icon;editing=true;}
+        if(Hit(237,713,185,58)){ranks=false;return;}
+        if(Hit(28,713,185,58)){renameMessage="";draft=profile.nick;selected=profile.icon;editing=true;return;}
         if(Hit(28,88,394,54)){weekly=pointer.x>225;ShowRanks();}
         if(Hit(32,553,90,48)&&offset>0)offset-=10;
         if(Hit(328,553,90,48)&&offset+10<entries.Count)offset+=10;
     }
-    bool Valid(string s)=>s!=null&&Regex.IsMatch(s,@"\A[가-힣A-Za-z0-9]{2,10}\z");
+    bool Valid(string s)=>names.Check(s)==NicknameFilter.Result.Allowed;
     void NameField(){
-        var style=new GUIStyle(GUI.skin.textField){font=font,fontSize=23,alignment=TextAnchor.MiddleCenter};
+        var style=new GUIStyle(GUI.skin.textField){font=nameFont,fontSize=21,alignment=TextAnchor.MiddleCenter};
         draft=GUI.TextField(new Rect(44,152,242,54),draft,10,style);
     }
     void Chip(float x,float y,float w,float h,string text,bool active=false){
@@ -149,44 +170,71 @@ public partial class HamGame {
         Label(x,y,w,h,text,18,active?white:brown);
     }
     void DrawRanks(){
+        if(room!=null){DrawRoom();return;}
         Box(14,16,422,768,white,32);
-        Label(0,29,450,49,editing?"내 햄찌":"햄찌 랭킹",30);
-        Chip(28,713,185,58,editing?"취소":"돌아가기");
-        Chip(237,713,185,58,editing?"저장":"내 프로필",!editing||Valid(draft));
+        if(renaming){DrawRename();return;}
         if(editing){
-            Label(0,96,450,38,"공개 닉네임",20);
-            NameField();Chip(296,152,110,54,"랜덤");
-            Label(0,214,450,42,"한글 · 영문 · 숫자 2~10자",16,Valid(draft)?brown:berry);
+            Label(30,29,210,52,TMyHam,28);
+            Box(266,29,145,52,0x9dd6bf,18);
+            Label(266,29,145,52,RoomTitle,18,0x254d43);
+        }else Label(0,29,450,49,TBoard,30);
+        Chip(28,713,185,58,editing?TCancel:TProfile);
+        if(!editing)Chip(237,713,185,58,TBack,true);
+        if(editing){
+            Label(0,96,450,38,TName,20);
+            NameField();Chip(296,152,110,54,TRandom);
+            var result=names.Check(draft);
+            bool valid=result==NicknameFilter.Result.Allowed;
+            if(valid)Chip(237,713,185,58,NeedsAd?WatchLabel:TSave,true);
+            else{
+                Box(237,713,185,58,0xeadfd0,18);
+                Label(237,713,185,58,L("저장 불가","Can't save","保存できません"),18,0x705e57);
+            }
+            string hint=result==NicknameFilter.Result.Blocked
+                ?L("사용할 수 없는 닉네임이에요. 다른 이름을 골라 주세요.","Please choose a different nickname.","この名前は使えません。別の名前を選んでね。")
+                :valid&&draft!=profile.nick?L("사용할 수 있는 닉네임이에요","Nickname allowed.","使える名前です。"):THint;
+            Label(22,214,406,42,hint,16,valid?brown:berry);
             for(int i=0;i<11;i++){
                 Rect r=Slot(i);bool open=(profile.mask&(1<<i))!=0;
                 Box(r.x,r.y,r.width,r.height,i==selected?0xffc174u:0xffeed7u,18);
                 if(open)Pic(i,r.center.x,r.center.y-8,26);
-                Label(r.x,r.y+55,84,28,(i+1)+"단계",14);
-                if(!open)Label(r.x,r.y,84,56,"잠김",16);
+                Label(r.x,r.y+55,84,28,LevelText(i+1),14);
+                if(!open)Label(r.x,r.y,84,56,TLocked,16);
             }
-            Label(0,581,450,35,"직접 합쳐 만든 햄찌를 골라 봐요",17);
-            Label(0,628,450,35,"다른 사람에게는 최고점 달성 당시 모습이 보여요",14);
+            float gridBottom=Slot(Bowl.MaxLevel).yMax;
+            float bottom=PrivacyRequired?657:707;
+            bool showNotice=valid&&(NeedsAd||renameMessage!="");
+            if(showNotice){
+                bottom-=30;
+                Label(32,bottom,386,30,RenameHint,15);
+            }
+            var info=HamInfo(selected);
+            float mid=(gridBottom+bottom)*.5f;
+            Box(42,mid-33,366,66,0xffeed7,18);
+            Label(52,mid-32,346,32,info.name,21,berry);
+            Label(52,mid,346,29,info.bio,15);
+            DrawPrivacy();
             return;
         }
-        Chip(28,88,185,54,"전체",!weekly);Chip(237,88,185,54,"이번 주",weekly);
-        Label(0,143,450,31,weekly?"월요일 0시 갱신 · 한국 시간":"역대 최고 점수 100명",14);
+        Chip(28,88,185,54,TAll,!weekly);Chip(237,88,185,54,TWeek,weekly);
+        Label(0,143,450,31,weekly?TReset:TTop,14);
         for(int i=0;i<10&&offset+i<entries.Count;i++){
             var a=entries[offset+i];int y=175+i*37;
             Profile p=null;
             if(a==mine)p=profile;
             else if(!string.IsNullOrEmpty(a.Metadata))try{p=JsonUtility.FromJson<Profile>(a.Metadata);}catch(System.ArgumentException){}
             if(a==mine||i%2==0)Box(28,y,394,36,a==mine?0xffd48du:0xffefdbu,12);
-            Label(30,y,57,36,(a.Rank+1)+"위",15);
+            Label(30,y,57,36,RankText(a.Rank+1),15);
             Pic(Mathf.Clamp(p?.icon??0,0,10),107,y+18,15);
-            Label(128,y,191,36,Valid(p?.nick)?p.nick:"햄찌",15);
+            Label(128,y,191,36,Valid(p?.nick)?p.nick:THam,15);
             Label(319,y,98,36,a.Score.ToString("N0"),15,berry);
         }
         Label(0,348,450,46,notice,18);
-        Chip(32,553,90,48,"이전");Chip(328,553,90,48,"다음");
+        Chip(32,553,90,48,TPrev);Chip(328,553,90,48,TNext);
         Label(125,553,200,48,(offset/10+1)+" / "+Mathf.Max(1,(entries.Count+9)/10),17);
         Box(28,615,394,82,0xffebc3,20);
         Pic(profile.icon,75,656,29);
         Label(114,619,287,35,profile.nick,18);
-        Label(114,654,287,35,mine==null?"기기 최고 "+best+"점":(mine.Rank+1)+"위   "+mine.Score+"점",17,berry);
+        Label(114,654,287,35,mine==null?L("기기 최고 ","Device best ","端末ベスト ")+ScoreText(best.ToString()):RankText(mine.Rank+1)+"   "+ScoreText(mine.Score.ToString()),17,berry);
     }
 }

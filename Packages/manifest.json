@@ -7,6 +7,16 @@
     "com.unity.services.cloudcode": "3.2.0",
     "com.unity.services.authentication": "3.9.1",
     "com.unity.services.deployment": "1.8.1",
-    "com.unity.services.cloudsave": "3.4.2"
-  }
+    "com.unity.services.cloudsave": "3.4.2",
+    "com.google.ads.mobile": "11.7.0"
+  },
+  "scopedRegistries": [
+    {
+      "scopes": [
+        "com.google.ads.mobile"
+      ],
+      "name": "OpenUPM",
+      "url": "https://package.openupm.com"
+    }
+  ]
 }

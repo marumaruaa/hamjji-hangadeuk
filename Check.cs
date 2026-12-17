@@ -19,7 +19,75 @@ class Check {
     Require(baseBall.squash<.002f && baseBall.Eyes!=Bowl.Ball.Face.Cry);
     return value;
  }
+ static void CheckEars(){
+    Require(new Bowl.Ball(Bowl.Seed,0,0).count==1);
+    for(int level=0;level<=10;level++){
+        foreach(int side in new[]{1,2}){
+            var sim=new Bowl();
+            var baseBall=new Bowl.Ball(level,225,500);
+            sim.balls.Add(baseBall);
+            Require(baseBall.count==3);
+            var ear=baseBall.parts[side];
+            int k=level==0?1:0;
+            float sign=side==1?-1:1;
+            float x=225+ear.x+sign*.67f*(ear.w+Bowl.HalfWidth(k));
+            float y=sim.LandingY(k,x);
+            // The ear catches the falling hamster before the body alone could touch it.
+            baseBall.count=1;
+            float bodyOnly=sim.LandingY(k,x);
+            baseBall.Shape();
+            Require(y<bodyOnly-.25f);
+            var small=new Bowl.Ball(k,x,y+.3f){vy=200};
+            sim.balls.Add(small);sim.Step();
+            Require(sign*small.vx>0 && small.vy<200);
+            baseBall.angle=90;baseBall.squash=.1f;baseBall.Shape();
+            var rotated=baseBall.parts[side];
+            Require(Math.Abs(rotated.x+ear.y*1.045f)<.001f && Math.Abs(rotated.y-ear.x*.9f)<.001f);
+        }
+        var floor=new Bowl();
+        var tilted=new Bowl.Ball(level,25,690){angle=140};
+        floor.balls.Add(tilted);floor.Step();
+        Require(tilted.x-tilted.left>=24.99f && tilted.y+tilted.bottom<=690.01f);
+    }
+    Console.WriteLine("PASS 22 ear contacts, guide, rotation, squash, wall and floor");
+ }
  static void Main(){
+    for(int level=0;level<=10;level++){
+        var sim=new Bowl();
+        var actor=new Bowl.Ball(level,225,300);
+        sim.balls.Add(actor);
+        bool seen=false;
+        for(int frame=0;frame<960&&!seen;frame++){
+            if(frame==150){
+                sim.seedReady=true;
+                if(level==3||level==8)sim.Drop(0,225);
+            }
+            sim.Step();
+            seen=level==5?actor.nap>0:level==2?actor.Wink:actor.gesture>.5f;
+        }
+        Require(seen);
+        if(level==5){
+            Require(actor.Eyes==Bowl.Ball.Face.Blink);
+            actor.Bump(180,true);
+            Require(actor.Startled&&actor.nap==0&&actor.Eyes==Bowl.Ball.Face.Open);
+        }
+        actor.Celebrate();
+        Require(actor.gesture==0&&actor.nap==0&&actor.Eyes==Bowl.Ball.Face.Happy);
+    }
+    Console.WriteLine("PASS all 11 gestures, wake and reset");
+    var still=new Bowl.Ball(3,225,650){age=2};
+    for(int frame=0;frame<120;frame++){
+        float noise=frame==0?0:frame%2==0?.25f:-.25f;
+        float px=225+noise,py=650-noise,tilt=noise,squeeze=Math.Abs(noise)/still.R;
+        still.Stabilize(ref px,ref py,ref tilt,ref squeeze);
+        Require(px==225 && py==650 && tilt==0 && squeeze==0);
+    }
+    float movedX=230,movedY=640,turned=10,pressed=.1f;
+    still.Stabilize(ref movedX,ref movedY,ref turned,ref pressed);
+    Require(movedX==230 && movedY==640 && turned==10 && pressed==.1f);
+    Require(still.x==225 && still.y==650);
+    Console.WriteLine("PASS visual jitter and motion");
+ CheckEars();
  float light=Pressure(1),heavy=Pressure(10);
  Console.WriteLine("pressure low {0}, high {1}",light,heavy);
  Require(heavy>light);
@@ -48,11 +116,11 @@ class Check {
     for(int seed=0;seed<Bowl.SeedRollCount;seed++)
     for(int bonus=0;bonus<100;bonus++)
     for(int pick=0;pick<12;pick++)counts[board.PickDrop(seed,bonus,pick,1)]++;
-    Require(counts[Bowl.Seed]==1200);
-    for(int k=0;k<4;k++)Require(counts[k]==499*((100-assist[s])*3+(k==2?12*assist[s]:0)));
+    Require(counts[Bowl.Seed]*100==2*Bowl.SeedRollCount*100*12);
+    for(int k=0;k<4;k++)Require(counts[k]==(Bowl.SeedRollCount-1)*((100-assist[s])*3+(k==2?12*assist[s]:0)));
  }
- Require(new Bowl().PickDrop(99,0,0,1)==1);
- Console.WriteLine("PASS score thresholds, accessible matches, opening fallback and 0.2% seeds");
+ Require(new Bowl().PickDrop(1,0,0,1)==1);
+ Console.WriteLine("PASS score thresholds, accessible matches, opening fallback and 2% seeds");
  Require(Bowl.MaxLevel==10 && Bowl.Seed==11);
  for(int i=0;i<Bowl.MaxLevel;i++){
  Require(Bowl.Size[i]<Bowl.Size[i+1]);
@@ -82,7 +150,7 @@ class Check {
  Require(c.combo==2&&c.balls[0].level==2&&c.score==5);
  foreach(int offset in new[]{-10,0,10}){
     var sim=new Bowl(); Drop(sim,3);sim.Drop(0,225+offset);
-    for(int i=0;i<360;i++){
+    for(int i=0;i<720;i++){
         var moving=sim.balls[1];
         float last=moving.visualX;
         sim.Step();
@@ -90,7 +158,7 @@ class Check {
     }
     var top=sim.balls[1];
     Console.WriteLine("offset {0}, final x {1}, y {2}",offset,top.x,top.y);
-    Require(top.y>670 && Math.Abs(top.x-225)>30);
+    Require(top.y+top.bottom>689 && Math.Abs(top.x-225)>30);
     if(offset!=0)Require(Math.Sign(top.x-225)==Math.Sign(offset));
  }
  // A wall correction must not reverse a ball that's already travelling inward.
