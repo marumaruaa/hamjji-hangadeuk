@@ -8,7 +8,7 @@ public partial class HamGame {
     }
     bool PicnicGuideInput(bool tap){
         if(!picnicGuide){
-            if(!Input.GetMouseButtonDown(0)||room.held!=null||!new Rect(302,22,42,42).Contains(pointer))return false;
+            if(!Input.GetMouseButtonDown(0)||room.held!=null||!new Rect(302,22+RoomHeaderOffset,42,42).Contains(pointer))return false;
             pressedPet=null;picnicGuide=true;Sound("Tap");return true;
         }
         bool hide=tap&&new Rect(42,639,204,58).Contains(pointer);
@@ -19,7 +19,8 @@ public partial class HamGame {
         return true;
     }
     void DrawPicnicGuide(){
-        Box(0,0,450,800,0x492034,0,.48f);
+        var bounds=FullScreenRect;
+        Box(bounds.x,bounds.y,bounds.width,bounds.height,0x492034,0,.48f);
         Box(22,81,406,639,PanelColor,28);
         Label(50,96,350,52,SpaceMap||Ocean?MapName(CurrentMap):Camp?L("별빛 캠핑장","Starlight camp","星空キャンプ"):L("벚꽃 정원 나들이","Cherry blossom picnic","桜の庭で遊ぼう"),24,InkColor);
         if(Ocean){Pearl(58,122,11);Pearl(392,122,11);}else if(Camp||SpaceMap){Glint(58,122,12);Glint(392,122,12);}else{

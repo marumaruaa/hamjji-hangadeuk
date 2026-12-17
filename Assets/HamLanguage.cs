@@ -27,7 +27,7 @@ public partial class HamGame {
     string ScoreText(string n)=>L(n+"점",n+" pts",n+"点");
     string LevelText(int n)=>L(n+"단계","Lv. "+n,"Lv. "+n);
     void Logo(bool home){
-        Rect r=home?new Rect(16,82,418,84):new Rect(100,1,250,50);
+        Rect r=home?new Rect(16,82-extraY,418,84):new Rect(100,1-extraY,250,50);
         if(language==Lang.Korean&&title){GUI.DrawTexture(r,title);return;}
         int size=JP?(home?32:19):(home?48:29);
         float border=home?4:2;

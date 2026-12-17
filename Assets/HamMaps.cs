@@ -134,7 +134,7 @@ public partial class HamGame {
         }
     }
     void DrawGarden(){
-        GUI.DrawTexture(new Rect(0,0,450,800),gardenSky);
+        GUI.DrawTexture(FullScreenRect,gardenSky,ScaleMode.ScaleAndCrop);
         Petals(false);
     }
     void Petals(bool inside,bool roomView=false){

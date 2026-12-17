@@ -5,8 +5,12 @@ using System;
 using System.Threading;
 
 public partial class HamGame {
-    // Google sample unit. Replace together with the sample iOS app ID before release.
     const string TestRewardIOS="ca-app-pub-3940256099942544/1712485313";
+#if UNITY_IOS && HAM_LIVE_ADS && !UNITY_EDITOR
+    static string RenameRewardIOS => UnityEngine.Debug.isDebugBuild ? TestRewardIOS : "ca-app-pub-1062652242778232/6202907572";
+#else
+    const string RenameRewardIOS=TestRewardIOS;
+#endif
     bool renaming,showing,initialized,privacyBusy;
     string pendingName,renameMessage="";
     int pendingIcon,attempt;
@@ -133,7 +137,7 @@ public partial class HamGame {
         }catch(Exception){FinishRename(id,false,AdError);}
     }
     void LoadRename(int id){
-        RewardedAd.Load(TestRewardIOS,new AdRequest(),(ad,error)=>Dispatch(id,()=>{
+        RewardedAd.Load(RenameRewardIOS,new AdRequest(),(ad,error)=>Dispatch(id,()=>{
             rewardAd=ad;
             if(error!=null||ad==null||!ad.CanShowAd()){FinishRename(id,false,AdError);return;}
             int earned=0;

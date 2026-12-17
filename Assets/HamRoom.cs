@@ -22,7 +22,7 @@ public partial class HamGame {
     void RoomInput(){
         bool tap=Input.GetMouseButtonUp(0);
         if((Garden||Camp||Ocean||SpaceMap)&&PicnicGuideInput(tap))return;
-        if(Input.GetKeyDown(KeyCode.Escape)||(tap&&room.held==null&&pressedPet==null&&new Rect(12,17,100,54).Contains(pointer))){
+        if(Input.GetKeyDown(KeyCode.Escape)||(tap&&room.held==null&&pressedPet==null&&new Rect(12,17+RoomHeaderOffset,100,54).Contains(pointer))){
             room=null;pressedPet=null;Sound("Tap");return;
         }
         bool watching=room.eventTime>0;
@@ -213,13 +213,18 @@ public partial class HamGame {
         Label(x+7,y,w-14,34,words,15,InkColor);
         GUI.color=old;
     }
+    float RoomHeaderOffset=>-.65f*extraY;
     void DrawRoom(){
-        Box(0,0,450,800,PanelColor);
+        var bounds=FullScreenRect;
+        Box(bounds.x,bounds.y,bounds.width,bounds.height,PanelColor);
+        var layout=GUI.matrix;
+        GUI.matrix=layout*Matrix4x4.Translate(Vector3.up*RoomHeaderOffset);
         Chip(12,17,100,54,TBack);
         Label(114,12,222,62,RoomTitle,27,Camp?AccentColor:InkColor);
         Box(350,24,85,40,CardColor,18);
         Label(350,24,85,40,room.pets.Count+" / "+(Bowl.MaxLevel+1),17,InkColor);
         if(Garden||Camp||Ocean||SpaceMap)Chip(302,22,42,42,"?");
+        GUI.matrix=layout;
         GUI.DrawTexture(new Rect(0,RoomTop,450,600),roomArt);
         if(SpaceMap){SpaceStars(RoomTop);DrawRocket();if(room.eventTime>0)SpaceVisit();}
         else if(Ocean){OceanLife(false,true);if(room.eventTime>0)WhaleVisit();}
@@ -273,8 +278,9 @@ public partial class HamGame {
             RoomHeart(pet.x+(pet==room.speaker?pet.radius:0),RoomTop+pet.y-pet.lift-pet.radius-12,pet.heart);
         if(Camp&&room.eventTime<=0)DrawFireflies();
         if(room.held==null)DrawSpeech();
+        GUI.matrix=layout*Matrix4x4.Translate(Vector3.up*(.65f*extraY));
         Box(14,699,422,86,CardColor,22);
-        if(room.held!=null){DrawHeldPet();return;}
+        if(room.held!=null){GUI.matrix=layout;DrawHeldPet();return;}
         if(room.focus==null){
             Label(24,702,402,42,L("햄찌를 톡 눌러 인사해 봐요!","Tap a hamster to say hello!","ハムちゃんをタップしてごあいさつ！"),19,AccentColor);
             Label(24,742,402,32,SpaceMap?L("행성이나 로켓을 눌러 우주를 탐험해요","Tap a planet or the rocket to explore.","惑星やロケットをタップして冒険しよう"):Ocean?L("조개로 옮기거나 해파리와 산호를 눌러 봐요","Try a shell, or tap a jellyfish or coral.","貝に運んだり、クラゲやサンゴをタップ！"):Camp?L("길게 눌러 옮기거나 랜턴과 반딧불이를 눌러 봐요","Hold and drag, or tap the lantern and fireflies.","長押しで移動。ランタンやホタルをタップ！"):Garden?L("길게 눌러 옮기거나 벚나무와 오리를 눌러 봐요","Hold and drag, or tap the trees and ducks.","長押しで移動。桜やアヒルもタップしてね"):L("새로 만난 햄찌도 여기에 살아요","New hamsters move in as you unlock them.","仲間が増えるとここに引っ越してくるよ"),15,InkColor);
@@ -285,6 +291,7 @@ public partial class HamGame {
             Label(98,705,324,36,info.name+"  ·  "+LevelText(id+1),19,AccentColor);
             Label(98,741,324,34,info.bio,15,InkColor);
         }
+        GUI.matrix=layout;
         if((Garden||Camp||Ocean||SpaceMap)&&picnicGuide)DrawPicnicGuide();
     }
 }

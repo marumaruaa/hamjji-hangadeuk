@@ -1,0 +1,32 @@
+Privacy Policy
+햄찌가 한가득 · Pre-release draft · 2026-12-17
+# Who manages your data?
+Independent developer 조정훈 operates this game and handles privacy inquiries. This notice describes the current test version. The game is for a general audience and is not directed specifically at children.
+# When you start the game
+No email registration is required. When online services are configured, the game attempts anonymous sign-in through Unity Authentication and syncs your profile at launch, even if you never open the rankings.
+This can involve a player ID, authentication data and connection information such as your IP address. An anonymous ID can still link play sessions.
+# Data on your device
+To remember progress and preferences, the game saves your nickname, selected and unlocked hamsters, best score, map, language, volume, guide settings, whether you set a name and the week you used a rewarded rename. Authentication session data may also remain on your device.
+Seed top-ups are currently an editor simulation. This version does not charge you or collect payment card details directly.
+# Online play and public rankings
+Unity Cloud Code and Cloud Save sync your profile and unlocks. To check scores, the game processes your player ID, run ID, start time, score and number of drops. After validation, scores and profile details go to Unity Leaderboards.
+Other players can see your nickname, hamster, score and rank on weekly and all-time boards. Older scores may retain the name and hamster used at the time. Keep your real name, phone number and other personal details out of your nickname.
+# Ads and choices
+You can choose to watch a rewarded ad to change your nickname. The current iOS test version uses Google test ads. You can play the core game without choosing an ad.
+When an ad is requested, Google AdMob and its consent tools may process your IP address and approximate location inferred from it, device or advertising identifiers, consent choices, ad views and interactions, errors and performance data. They support ad delivery, measurement, fraud prevention and diagnostics. Actual data depends on settings and permissions.
+Where available, change your choices under Ad privacy in your profile. You can also manage tracking permissions in device privacy settings.
+# Email support
+Opening the email app does not send us a message. If you send feedback, the developer receives your email address, display name, subject, message, attachments and sending time in Gmail to handle and answer your request. Do not send passwords or verification codes.
+# Providers and international processing
+Unity supports sign-in, server processing, storage and leaderboards. Google supports ads, consent management and Gmail. Data sent over the internet may be processed outside your country. See the providers’ notices below.
+Before release, the developer must confirm the responsible entities, destinations, legal bases, transfer timing and methods, safeguards, retention periods and ways to object under the applicable agreements.
+# Retention and deletion
+You can remove local records by clearing app data. Uninstalling does not automatically erase server profiles or scores and may prevent you from accessing an anonymous account again. Weekly ranking resets do not erase all records.
+The game currently has no timed purge of server records or support email. Retention periods and backup and deletion procedures remain to be confirmed before release. Contact us before uninstalling if you want records deleted.
+# Protection and your rights
+Online records are associated with authenticated player IDs. Writes to protected profile storage go through the server. You or your legal representative may request access, correction, deletion, restriction or withdrawal of consent. We may ask for the minimum information needed to verify a request.
+If you believe a child’s data was handled inappropriately, please contact us. In South Korea, privacy complaints and mediation are available through 118 and 1833-6972 respectively.
+# Contact and updates
+Privacy contact: 조정훈
+whwjdgns1130@gmail.com
+Please include the game name and what you need. Changes and their effective date will be announced here and in the game.

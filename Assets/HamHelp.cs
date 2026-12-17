@@ -2,7 +2,7 @@ using UnityEngine;
 
 public partial class HamGame {
     int helpTab;
-    Rect HelpButton=>new Rect(198,694,54,54);
+    Rect HelpButton=>new Rect(198,694+.8f*extraY,54,54);
     const string FeedbackEmail="whwjdgns1130@gmail.com";
     Rect HelpControl(int i)=>i switch {
         3=>new Rect(31,688,130,58),

@@ -32,3 +32,11 @@ Unity Hub에서는 이 폴더를 로컬 프로젝트로 추가한 뒤 Assets/Ham
 - Windows 재빌드는 Unity에서 현재 작업을 저장하고 Ham/Build Windows를 선택하세요. 기본 Ham 장면을 재생성합니다.
 - 안드로이드와 iOS용 배포 빌드, 서명, 기기 테스트는 아직 진행하지 않았습니다.
 
+### iOS 출시 설정
+
+- 프로젝트 번들 ID는 `com.hampocket.hamjjihangadeuk`입니다. Apple Developer에 같은 ID를 등록할 수 있는지 확인하고 App Store Connect에도 동일하게 지정합니다. ID를 변경하면 `Assets/Editor/IOSRelease.cs`의 검증값도 함께 수정합니다.
+- 첫 버전은 1.0.0, 빌드 1입니다. 최소 iOS 16.0, 세로 화면, IL2CPP를 사용합니다. 다음 업로드에서는 빌드 번호를 올립니다.
+- Unity의 **Ham → Check iOS Settings**에서 로컬 설정을 확인합니다. iOS 프로필로 전환한 뒤 **Ham → Export iOS Xcode Project**를 실행하면 `Build/iOS-빌드번호`에 Xcode 프로젝트를 생성합니다. 기존 파일이 있는 폴더에는 내보내지 않습니다.
+- iOS AdMob 앱 ID와 닉네임 변경 보상형 광고 ID를 연결했습니다. TestFlight 테스트 중에는 `HAM_LIVE_ADS`를 정의하지 않습니다. 실제 광고를 요청할 출시 빌드에서만 iOS Scripting Define Symbols에 `HAM_LIVE_ADS`를 추가합니다. 개발 빌드에서는 항상 테스트 광고를 사용합니다.
+- Apple 팀과 서명, 인앱결제 및 서버 검증, 개인정보 공개, TestFlight 실기기 검증은 별도 단계입니다. 씨앗 지갑은 에디터 전용입니다.
+
