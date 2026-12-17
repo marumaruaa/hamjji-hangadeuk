@@ -70,21 +70,17 @@ public partial class HamGame {
         Label(40,232,370,32,TBest+"   "+ScoreText(best.ToString("N0")),17,AccentColor);
         for(int i=0;i<MapCount;i++){
             Theme map=(Theme)i;
-            int goal=Goal(map),y=269+84*i;
-            Box(31,y,388,78,CardColor,18);
-            bool hidden=HiddenMap(map);
-            if(hidden){
-                Box(44,y+8,88,62,SoftColor,15);
-                Label(44,y+8,88,62,"?",28,InkColor);
-            }else if(i==0)Pic(0,88,y+39,30);
-            else GUI.DrawTextureWithTexCoords(new Rect(44,y+8,88,62),map==Theme.Ocean?oceanSky:map==Theme.Garden?gardenSky:campSky,new Rect(0,.11f,.69f,.274f));
-            Label(142,y+2,264,32,hidden?"???":MapName(map),19,InkColor);
+            int goal=Goal(map),y=266+68*i;
+            Box(31,y,388,64,CardColor,18);
+            if(i==0)Pic(0,88,y+32,26);
+            else GUI.DrawTextureWithTexCoords(new Rect(44,y+6,88,52),map==Theme.Space?spaceSky:map==Theme.Ocean?oceanSky:map==Theme.Garden?gardenSky:campSky,map==Theme.Space?new Rect(.55f,.67f,.45f,.29f):new Rect(0,.11f,.69f,.274f));
+            Label(142,y,264,28,MapName(map),19,InkColor);
             string status=goal==0?L("기본 제공","Available from the start","最初から遊べます"):
                 ScoreText(goal.ToString("N0"))+" · "+(best>=goal?L("해금 완료","Unlocked","解放済み"):TLocked);
-            Label(142,y+32,264,26,status,15,AccentColor);
+            Label(142,y+26,264,23,status,15,AccentColor);
             if(goal>0){
-                Box(164,y+63,220,6,SoftColor,3);
-                if(best>0)Box(164,y+63,220*Mathf.Clamp01((float)best/goal),6,ActionColor,3);
+                Box(164,y+52,220,6,SoftColor,3);
+                if(best>0)Box(164,y+52,220*Mathf.Clamp01((float)best/goal),6,ActionColor,3);
             }
         }
         Label(35,609,380,28,L("시작 메뉴의 ‘맵 선택’에서 미리 보고","Preview maps in Choose map on the menu.","メニューの「マップ選択」で確認して"),16,InkColor);
@@ -101,7 +97,19 @@ public partial class HamGame {
             L("게임에서 처음 만든 햄찌가","Each new hamster you make","ゲームで初めて作った子が"),
             L("한 마리씩 방에 들어와요.","moves into your room.","お部屋にやってくるよ。"));
         Pic(2,86,487,36);
-        GuideRow(552,L("햄찌를 톡 눌러 봐요","Tap to say hello","タップでごあいさつ"),
+        if(Garden)GuideRow(552,L("벚꽃 소풍 즐기기","Spring picnic","お花見を楽しもう"),
+            L("길게 눌러 그네나 돗자리로 옮겨요.","Hold and drag to the swing or mat.","長押しでブランコやシートへ。"),
+            L("오리와 벚나무도 눌러 보세요!","Tap the ducks or cherry trees!","アヒルや桜もタップしてね！"));
+        else if(SpaceMap)GuideRow(552,L("은하수 놀이터","Galaxy Playground","銀河の遊び場"),
+            L("행성 위에 햄찌를 올려 봐요.","Drag a hamster to a planet.","惑星にハムちゃんを乗せよう。"),
+            L("로켓을 누르면 우주로 출발!","Tap the rocket for liftoff!","ロケットをタップして出発！"));
+        else if(Ocean)GuideRow(552,L("바닷속 나들이","Under the sea","海のお散歩"),
+            L("큰 조개에 햄찌를 옮겨 봐요.","Drag to the big shell.","大きな貝に運んでみよう。"),
+            L("산호를 눌러 물방울도 타요!","Tap coral for a bubble ride!","サンゴをタップして泡に乗ろう！"));
+        else if(Camp)GuideRow(552,L("별빛 캠핑장","Starlight camp","星空キャンプ"),
+            L("길게 눌러 모닥불로 옮겨요.","Hold and drag to the campfire.","長押しでたき火へ移動。"),
+            L("별똥별이 뜨면 소원을 빌어요!","Wish on a shooting star!","流れ星にお願いしよう！"));
+        else GuideRow(552,L("햄찌를 톡 눌러 봐요","Tap to say hello","タップでごあいさつ"),
             L("이름과 성격을 알아보고","See their names and traits.","名前や性格をチェック！"),
             L("말풍선으로 인사도 받아요.","Watch for speech bubbles!","吹き出しにも注目してね。"));
         Pic(3,86,613,32);RoomHeart(111,592,.7f);

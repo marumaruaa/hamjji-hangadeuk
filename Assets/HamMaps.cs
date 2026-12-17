@@ -1,15 +1,16 @@
 using UnityEngine;
 
 public partial class HamGame {
-    enum Theme { Home, Garden, Camp, Ocean }
-    const int MapCount=(int)Theme.Ocean+1;
+    enum Theme { Home, Garden, Camp, Ocean, Space, Upcoming }
+    const int MapCount=(int)Theme.Space+1;
+    const int PreviewCount=MapCount+1;
+    static Theme NextPreview(Theme map,int direction)=>(Theme)(((int)map+direction+PreviewCount)%PreviewCount);
     static Theme NextMap(Theme map,int direction)=>(Theme)(((int)map+direction+MapCount)%MapCount);
     Theme selectedMap,previewMap;
-    bool HiddenMap(Theme map)=>(int)map>=3&&best<Goal(map);
 #if UNITY_EDITOR
     Theme? editorMap,practiceMap;
     void CycleEditorMap(bool restore){
-        Theme next=NextMap(page==Page.Maps?previewMap:CurrentMap,1);
+        Theme next=page==Page.Maps?NextPreview(previewMap,1):NextMap(CurrentMap,1);
         if(page==Page.Maps)previewMap=restore?selectedMap:next;
         else if(testing)practiceMap=restore?(Theme?)null:next;
         else editorMap=restore?(Theme?)null:next;
@@ -23,24 +24,26 @@ public partial class HamGame {
             if(testing&&saved.page==Page.Maps)return previewMap;
             if(page!=Page.Maps&&editorMap.HasValue)return editorMap.Value;
 #endif
-            return page==Page.Maps&&!HiddenMap(previewMap)?previewMap:selectedMap;
+            return page==Page.Maps?(previewMap==Theme.Upcoming?Theme.Space:previewMap):selectedMap;
         }
     }
     bool Garden=>CurrentMap==Theme.Garden;
     bool Camp=>CurrentMap==Theme.Camp;
+    bool SpaceMap=>CurrentMap==Theme.Space;
+    Texture2D spaceSky,spaceBowl,spaceRocket;
     bool Ocean=>CurrentMap==Theme.Ocean;
     // Shared surfaces and text for rankings, profile editing and the hamster room.
-    uint PanelColor=>Ocean?0xeefffeu:Camp?0x252849u:Garden?0xfff6f8u:white;
-    uint CardColor=>Ocean?0xd0f4f3u:Camp?0x393f6du:Garden?0xffe3edu:0xffeed7u;
-    uint SoftColor=>Ocean?0xa0e6e4u:Camp?0x464f83u:Garden?0xffd2e2u:0xffdfaau;
-    uint SelectedColor=>Ocean?0x83d5dcu:Camp?0x50578du:Garden?0xffb8d1u:0xffc174u;
-    uint InkColor=>Ocean?0x164260u:Camp?0xf3f3ffu:Garden?0x663449u:brown;
-    uint AccentColor=>Ocean?0x00676cu:Camp?0xffd581u:Garden?0xb23765u:0xb34339u;
-    uint ActionColor=>Ocean?0x05747fu:Camp?0xffd581u:Garden?0xbe416du:berry;
+    uint PanelColor=>SpaceMap?0xf4f0ffu:Ocean?0xeefffeu:Camp?0x252849u:Garden?0xfff6f8u:white;
+    uint CardColor=>SpaceMap?0xe1d9ffu:Ocean?0xd0f4f3u:Camp?0x393f6du:Garden?0xffe3edu:0xffeed7u;
+    uint SoftColor=>SpaceMap?0xcfc2ffu:Ocean?0xa0e6e4u:Camp?0x464f83u:Garden?0xffd2e2u:0xffdfaau;
+    uint SelectedColor=>SpaceMap?0xffcee9u:Ocean?0x83d5dcu:Camp?0x50578du:Garden?0xffb8d1u:0xffc174u;
+    uint InkColor=>SpaceMap?0x332754u:Ocean?0x164260u:Camp?0xf3f3ffu:Garden?0x663449u:brown;
+    uint AccentColor=>SpaceMap?0x6336a2u:Ocean?0x00676cu:Camp?0xffd581u:Garden?0xb23765u:0xb34339u;
+    uint ActionColor=>SpaceMap?0x6743bau:Ocean?0x05747fu:Camp?0xffd581u:Garden?0xbe416du:berry;
     uint ActionInk=>Camp?0x302e55u:white;
-    uint OutlineColor=>Ocean?0x42b8beu:Camp?0x99ace5u:Garden?0xef90b1u:0xb37753u;
-    static int Goal(Theme map)=>map==Theme.Ocean?4500:map==Theme.Camp?2000:map==Theme.Garden?500:0;
-    bool CanApplyMap=>best>=Goal(previewMap);
+    uint OutlineColor=>SpaceMap?0x8973eau:Ocean?0x42b8beu:Camp?0x99ace5u:Garden?0xef90b1u:0xb37753u;
+    static int Goal(Theme map)=>map==Theme.Space?10000:map==Theme.Ocean?4500:map==Theme.Camp?2000:map==Theme.Garden?500:0;
+    bool CanApplyMap=>previewMap!=Theme.Upcoming&&best>=Goal(previewMap);
     Texture2D campSky,campBowl;
     Texture2D oceanSky,oceanBowl,bubble,jelly,fish;
     Texture2D gardenSky,gardenBowl,petal;
@@ -48,6 +51,9 @@ public partial class HamGame {
     void InitMaps(){
         int id=PlayerPrefs.GetInt("ham.map",PlayerPrefs.GetInt("ham.garden",0)==1?1:0);
         selectedMap=id>=0&&id<MapCount&&best>=Goal((Theme)id)?(Theme)id:Theme.Home;
+        spaceRocket=Resources.Load<Texture2D>("SpaceRocket");
+        spaceSky=Resources.Load<Texture2D>("Space");
+        spaceBowl=Resources.Load<Texture2D>("SpaceBowl");
         oceanSky=Resources.Load<Texture2D>("Ocean");
         oceanBowl=Resources.Load<Texture2D>("OceanBowl");
         bubble=Resources.Load<Texture2D>("OceanBubble");
@@ -60,23 +66,22 @@ public partial class HamGame {
         petal=Resources.Load<Texture2D>("Petal");
     }
     void OceanLife(bool inside,bool roomView=false){
-        float t=Time.unscaledTime;
+        float t=roomView?room.seaTime:Time.unscaledTime;
         float topY=roomView?RoomTop:0;
         var color=GUI.color;
         if(!inside){
             for(int i=0;i<2;i++){
                 float phase=t*1.45f+i*3;
-                float cx=(i==0?44:404)+10*Mathf.Sin(phase*.43f);
-                float cy=topY+(roomView?72+i*17:200+i*230)+15*Mathf.Sin(phase*.6f);
+                var center=JellyCenter(t,i,roomView);
+                float cx=center.x,cy=topY+center.y;
                 float w=68+5*Mathf.Sin(phase),h=74-4*Mathf.Sin(phase);
                 GUI.DrawTexture(new Rect(cx-w/2,cy-h/2,w,h),jelly);
             }
             for(int i=0;i<4;i++){
                 bool right=i<2;
-                float x=Mathf.Repeat(t*(right?31:23)+i*54,640)-90;
-                float y=topY+(roomView?46+i*20:48+i*14)+7*Mathf.Sin(t*2+i);
+                var center=SeaFish(t,i,roomView);
                 float w=34+3*Mathf.Cos(5*t+i);
-                GUI.DrawTextureWithTexCoords(new Rect((right?x:450-x)-w/2,y,w,20),fish,
+                GUI.DrawTextureWithTexCoords(new Rect(center.x-w/2,topY+center.y-10,w,20),fish,
                     right?new Rect(0,0,1,1):new Rect(1,0,-1,1));
             }
         }
@@ -101,13 +106,14 @@ public partial class HamGame {
                 Box(fireX+9*Mathf.Sin(5*u+i),fireY-u*41,3,4,0xffd276,1.5f,1-u);
             }
             float flight=Mathf.Repeat(t+3,10);
-            if(flight<1){
+            if(!roomView&&flight<1){
                 GUI.matrix=old*Matrix4x4.TRS(new Vector3(334-flight*222,topY+13+flight*90),Quaternion.Euler(0,0,-22),Vector3.one);
                 for(int j=0;j<12;j++)Box(j*5,0,6,2,0xfff7d0,1,(1-j/12f)*Mathf.Sin(flight*Mathf.PI));
                 Glint(0,0,6*Mathf.Sin(flight*Mathf.PI));
                 GUI.matrix=old;
             }
         }
+        if(roomView)return;
         for(int i=0;i<(inside?7:17);i++){
             float u=t*(.5f+i%4*.13f)+i*5.4f;
             float x=46+(i*107)%355+16*Mathf.Sin(u);
@@ -138,17 +144,18 @@ public partial class HamGame {
         }
         GUI.matrix=matrix;GUI.color=color;
     }
-    Rect MapButton(int i)=>i<2?new Rect(i==0?59:331,460,60,54):new Rect(i==2?55:231,593,164,57);
+    Rect MapButton(int i)=>i<2?new Rect(i==0?59:331,460,60,54):new Rect(previewMap==Theme.Upcoming?143:i==2?55:231,593,164,57);
+    int MapButtonCount=>previewMap==Theme.Upcoming?3:4;
     void MapInput(){
         if(Input.GetKeyDown(KeyCode.Escape)){pressed=-1;page=Page.Home;return;}
         int hit=-1;
-        for(int i=0;i<4;i++)if(MapButton(i).Contains(pointer))hit=i;
+        for(int i=0;i<MapButtonCount;i++)if(MapButton(i).Contains(pointer))hit=i;
         if(Input.GetMouseButtonDown(0))pressed=hit;
         if(!Input.GetMouseButtonUp(0))return;
         int choice=pressed;pressed=-1;
         if(choice<0||choice!=hit||choice==3&&!CanApplyMap)return;
         Sound("Tap",.34f);
-        if(choice<2){previewMap=NextMap(previewMap,choice==0?-1:1);return;}
+        if(choice<2){previewMap=NextPreview(previewMap,choice==0?-1:1);return;}
         if(choice==3){
 #if UNITY_EDITOR
             editorMap=null;
@@ -159,16 +166,31 @@ public partial class HamGame {
         }
         page=Page.Home;
     }
-    string MapName(Theme map)=>map==Theme.Ocean?L("몽환적인 바닷속","Dreamy Ocean","夢の海底"):map==Theme.Camp?L("별빛 캠핑장","Starlight Camp","星空キャンプ"):map==Theme.Garden?L("벚꽃 정원","Cherry Garden","桜の庭"):L("햄찌네 집","Hamster Home","ハムのおうち");
+    string MapName(Theme map)=>map==Theme.Space?L("은하수 놀이터","Galaxy Playground","銀河の遊び場"):map==Theme.Ocean?L("몽환적인 바닷속","Dreamy Ocean","夢の海底"):map==Theme.Camp?L("별빛 캠핑장","Starlight Camp","星空キャンプ"):map==Theme.Garden?L("벚꽃 정원","Cherry Garden","桜の庭"):L("햄찌네 집","Hamster Home","ハムのおうち");
     void DrawMaps(){
         DrawFriends();
-        uint accent=Ocean?ActionColor:Camp?0x56559eu:Garden?0xce5079u:berry;
-        uint light=Ocean?SoftColor:Camp?0xe1e2ffu:Garden?0xffdae6u:0xffdfaa;
+        uint accent=SpaceMap||Ocean?ActionColor:Camp?0x56559eu:Garden?0xce5079u:berry;
+        uint light=SpaceMap||Ocean?SoftColor:Camp?0xe1e2ffu:Garden?0xffdae6u:0xffdfaa;
         Box(32,404,386,275,0x814457,32,.25f);
-        Box(32,398,386,275,Ocean?PanelColor:white,32);
+        Box(32,398,386,275,SpaceMap||Ocean?PanelColor:white,32);
         Label(50,408,350,42,TMaps,20,accent);
+        if(previewMap==Theme.Upcoming){
+            Label(119,455,212,63,L("업데이트 예정","Coming Soon","近日公開"),24,accent);
+            Label(42,519,366,35,L("새로운 맵을 준비하고 있어요!","A new map is on the way!","新しいマップを準備中だよ！"),16,InkColor);
+            for(int i=-1;i<=1;i++)Glint(225+i*26,569,i==0?11:6);
+        }else DrawMapDetails(accent,light);
+        for(int i=0;i<MapButtonCount;i++){
+            var r=MapButton(i);
+            bool disabled=i==3&&!CanApplyMap;
+            if(pressed==i&&!disabled)r.y+=3;
+            Box(r.x,r.y,r.width,r.height,disabled?0xe9ded9u:i==3?accent:light,22);
+            string text=i==0?"<":i==1?">":i==2?TBack:disabled?TLocked:L("적용하기","Apply","決定");
+            Label(r.x,r.y,r.width,r.height,text,i<2?26:18,i==3&&!disabled?white:brown);
+        }
+    }
+    void DrawMapDetails(uint accent,uint light){
         int goal=Goal(previewMap);
-        string name=HiddenMap(previewMap)?"???":MapName(previewMap);
+        string name=MapName(previewMap);
         Label(119,455,212,63,name,24);
         string status=goal>0?L("최고 기록 "+goal+"점 달성 시 해금","Reach "+goal+" points in one game","最高スコア"+goal+"点で解放"):
             L("처음부터 이용할 수 있어요","Available from the start","最初から遊べます");
@@ -179,14 +201,6 @@ public partial class HamGame {
             Box(90,564,180,9,light,4);
             if(best>0)Box(90,564,180f*best/goal,9,accent,4);
             Label(274,550,102,34,best+" / "+goal,14,accent);
-        }
-        for(int i=0;i<4;i++){
-            var r=MapButton(i);
-            bool disabled=i==3&&!CanApplyMap;
-            if(pressed==i&&!disabled)r.y+=3;
-            Box(r.x,r.y,r.width,r.height,disabled?0xe9ded9u:i==3?accent:light,22);
-            string text=i==0?"<":i==1?">":i==2?TBack:disabled?TLocked:L("적용하기","Apply","決定");
-            Label(r.x,r.y,r.width,r.height,text,i<2?26:18,i==3&&!disabled?white:brown);
         }
     }
 }

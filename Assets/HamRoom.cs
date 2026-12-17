@@ -6,20 +6,29 @@ public partial class HamGame {
     const float RoomTop=86;
     string RoomTitle=>L("햄찌의 하루","Hammy House","ハムの一日");
     void LoadRoomArt(){
-        roomArt=Resources.Load<Texture2D>(Ocean?"OceanRoom":Camp?"CampRoom":Garden?"GardenRoom":"HamRoom");
+        roomArt=Resources.Load<Texture2D>(SpaceMap?"SpaceRoom":Ocean?"OceanRoom":Camp?"CampRoom":Garden?"GardenRoom":"HamRoom");
+        if(Garden)LoadPicnicArt();
+        if(Ocean&&!whale)whale=Resources.Load<Texture2D>("OceanWhale");
+        if(room!=null){pressedPet=null;room.SetActivities(Garden,Camp,Ocean,SpaceMap);ResetPicnicGuide();}
     }
     void OpenRoom(){
         LoadRoomArt();
         if(!roomWalk)roomWalk=Resources.Load<Texture2D>("RoomWalk");
         room=new RoomLife(VisibleMask,System.Environment.TickCount);
+        room.SetActivities(Garden,Camp,Ocean,SpaceMap);pressedPet=null;
+        ResetPicnicGuide();
         Sound("Tap");
     }
     void RoomInput(){
         bool tap=Input.GetMouseButtonUp(0);
-        if(Input.GetKeyDown(KeyCode.Escape)||(tap&&new Rect(12,17,100,54).Contains(pointer))){
-            room=null;Sound("Tap");return;
+        if((Garden||Camp||Ocean||SpaceMap)&&PicnicGuideInput(tap))return;
+        if(Input.GetKeyDown(KeyCode.Escape)||(tap&&room.held==null&&pressedPet==null&&new Rect(12,17,100,54).Contains(pointer))){
+            room=null;pressedPet=null;Sound("Tap");return;
         }
+        bool watching=room.eventTime>0;
         room.Step(Mathf.Min(.05f,Time.deltaTime));
+        if(watching||room.eventTime>0){pressedPet=null;return;}
+        if((Garden||Camp||Ocean||SpaceMap)&&PicnicInput(tap))return;
         if(tap&&room.Tap(pointer.x,pointer.y-RoomTop))
             Sound("Squeak",.28f,1.16f-.03f*room.focus.id);
     }
@@ -37,9 +46,17 @@ public partial class HamGame {
         Theme.Garden=>GardenWords(),
         Theme.Camp=>CampWords(),
         Theme.Ocean=>OceanWords(),
+        Theme.Space=>SpaceWords(),
         _=>HomeWords()
     };
     string GardenWords()=>room.line switch {
+        RoomLife.Line.Swing=>L("그네 탄다, 슝!","Wheee!","ブランコだ！"),
+        RoomLife.Line.Higher=>L("더 높이~!","Higher!","もっと高く！"),
+        RoomLife.Line.Duck=>L("오리야 안녕!","Hi, duckies!","アヒルさん、やあ！"),
+        RoomLife.Line.Catch=>L("잡았다, 찍!","Caught it!","つかまえた！"),
+        RoomLife.Line.Dango=>room.speaker.id==4?L("한 입만 더!","One more bite!","もうひとくち！"):L("당고 먹자!","Dango time!","お団子食べよう！"),
+        RoomLife.Line.Flower=>L("이 꽃은 네 거야!","A flower for you!","お花をどうぞ！"),
+        RoomLife.Line.Shower=>L("우와, 벚꽃비다!","Petal shower!","わあ、花吹雪！"),
         RoomLife.Line.Squeak=>L("꽃비다, 찍!","Petal rain!","花吹雪だ！"),
         RoomLife.Line.Chirp=>L("팔랑팔랑~","Flutter by!","ひらひら〜"),
         RoomLife.Line.Hello=>L("꽃구경 왔어?","Here for blooms?","お花見に来た？"),
@@ -66,6 +83,21 @@ public partial class HamGame {
         }
     };
     string CampWords()=>room.line switch {
+        RoomLife.Line.Roast=>L("노릇노릇~","Toasty!","こんがり〜"),
+        RoomLife.Line.Burn=>L("내 마시멜로…","My marshmallow…","マシュマロが…"),
+        RoomLife.Line.Tent=>L("잘 자요…","Night night…","おやすみ…"),
+        RoomLife.Line.Log=>L("다리 흔들흔들~","Swing, swing!","ぶらぶら〜"),
+        RoomLife.Line.Nut=>L("도토리다!","An acorn!","どんぐりだ！"),
+        RoomLife.Line.Glow=>L("반짝이 잡자!","Catch the light!","ホタルだ！"),
+        RoomLife.Line.Lantern=>room.lightsOff?L("깜깜해!","So dark!","真っ暗！"):L("아, 눈부셔!","So bright!","まぶしい！"),
+        RoomLife.Line.Wish=>room.wish switch {
+            0=>L("우와아아!","Wowwww!","わああ！"),
+            1=>L("소원 빌어야지!","Make a wish!","お願いしよう！"),
+            2=>L("씨앗 무한 리필!","Endless seeds!","種をいっぱい！"),
+            3=>L("내일도 같이 놀자!","Play tomorrow?","明日も遊ぼう！"),
+            4=>L("별 하나 갖고 싶다…","A star for me…","星がほしいな…"),
+            _=>L("나도 날아갈래!","Let me fly!","ぼくも飛びたい！")
+        },
         RoomLife.Line.Squeak=>L("별똥별이다, 찍!","Shooting star!","流れ星だ！"),
         RoomLife.Line.Chirp=>L("타닥타닥~","Crackle, pop!","ぱちぱち〜"),
         RoomLife.Line.Hello=>L("불 쬐러 왔어?","Come warm up!","火にあたる？"),
@@ -92,6 +124,20 @@ public partial class HamGame {
         }
     };
     string OceanWords()=>room.line switch {
+        RoomLife.Line.Crown=>L("내가 바다의 왕!","I rule the sea!","海の王様だ！"),
+        RoomLife.Line.Shell=>L("파도가 자장가네…","Wave lullaby…","波の子守歌…"),
+        RoomLife.Line.Float=>L("동글동글 둥실!","Up I go!","ぷかぷか！"),
+        RoomLife.Line.Fish=>L("물꼬기, 친구하자!","Fishy, be my pal!","お魚さん、遊ぼ！"),
+        RoomLife.Line.Dance=>L("살랑살랑~","Sway with me!","ゆらゆら〜"),
+        RoomLife.Line.Pearl=>L("너한테 줄게!","A pearl for you!","真珠をあげる！"),
+        RoomLife.Line.Whale=>room.wish switch {
+            0=>L("빛고래다!","A glow whale!","光るクジラだ！"),
+            1=>L("등에 별이 있어!","A starry back!","背中に星が！"),
+            2=>L("나도 태워 줘!","Take me along!","乗せて〜！"),
+            3=>L("바다가 반짝여!","Sparkly sea!","海がキラキラ！"),
+            4=>L("안녕, 고래야!","Hello, whale!","クジラさん！"),
+            _=>L("또 만나자!","See you soon!","また会おうね！")
+        },
         RoomLife.Line.Squeak=>L("뽀글뽀글, 찍!","Bubble, squeak!","ぷくぷく、ちゅ！"),
         RoomLife.Line.Chirp=>L("둥실둥실~","Floaty, floaty!","ぷかぷか〜"),
         RoomLife.Line.Hello=>L("같이 헤엄칠래?","Swim with me?","一緒に泳ぐ？"),
@@ -173,18 +219,25 @@ public partial class HamGame {
         Label(114,12,222,62,RoomTitle,27,Camp?AccentColor:InkColor);
         Box(350,24,85,40,CardColor,18);
         Label(350,24,85,40,room.pets.Count+" / "+(Bowl.MaxLevel+1),17,InkColor);
+        if(Garden||Camp||Ocean||SpaceMap)Chip(302,22,42,42,"?");
         GUI.DrawTexture(new Rect(0,RoomTop,450,600),roomArt);
-        if(Ocean)OceanLife(false,true);
-        else if(Camp)NightLights(false,true);
-        else if(Garden)Petals(false,true);
+        if(SpaceMap){SpaceStars(RoomTop);DrawRocket();if(room.eventTime>0)SpaceVisit();}
+        else if(Ocean){OceanLife(false,true);if(room.eventTime>0)WhaleVisit();}
+        else if(Camp){NightLights(false,true);DrawCampSite();}
+        else if(Garden){Petals(false,true);DrawPicnic();}
         foreach(var pet in room.pets){
+            if(pet==room.held||pet==room.rider)continue;
             float r=pet.radius;
             Box(pet.x-r*.85f,RoomTop+pet.y+r*.66f,r*1.7f,10,Camp?0x11162du:Garden?0x9e4961u:0x864228u,5,Camp?.36f:.17f);
         }
         foreach(var pet in room.pets){
+            if(pet==room.held)continue;
+            if(SpaceMap&&DrawSpacePose(pet))continue;
+            if(Ocean&&DrawSeaPose(pet))continue;
+            if(Camp&&DrawCampPose(pet))continue;
             float y=RoomTop+pet.y-pet.lift;
             var face=pet.smile>0?Bowl.Ball.Face.Happy:pet.body.Eyes;
-            float tilt=pet.walking*5*Mathf.Sin(pet.phase*7);
+            float tilt=pet==room.rider?room.swingAngle:pet.walking*5*Mathf.Sin(pet.phase*7);
             if(pet.facing==RoomLife.Facing.Front||!roomWalk)
                 Pic(pet.id,pet.x,y,pet.radius,tilt,face,0,pet.body);
             else{
@@ -196,6 +249,8 @@ public partial class HamGame {
                     ((10-pet.id)*160+8)/1760f,(leftward?-144:144)/1280f,144/1760f);
                 GUI.DrawTextureWithTexCoords(new Rect(pet.x-r,y-r,2*r,2*r),roomWalk,uv);
             }
+            if(Garden)DrawPicnicPet(pet,y);
+            if(Camp)CampProps(pet,y);
             if(pet.reading){
                 Box(pet.x-17,y+9,34,16,0x337577,4);
                 Box(pet.x-15,y+7,14,14,white,3);
@@ -204,18 +259,25 @@ public partial class HamGame {
                     Box(pet.x-12+j*16,y+11+k*4,8,1.5f,0xc69268);
             }
         }
-        if(room.gift>0){
+        if(room.gift>0&&room.eventTime<=0){
             var a=room.giver;var b=room.receiver;
             float t=1-room.gift;
-            Pic(Bowl.Seed,Mathf.Lerp(a.x,b.x,t),RoomTop+Mathf.Lerp(a.y,b.y,t)-32*Mathf.Sin(t*Mathf.PI),10,180*t);
+            float gx=Mathf.Lerp(a.x,b.x,t),gy=RoomTop+Mathf.Lerp(a.y,b.y,t)-42*Mathf.Sin(t*Mathf.PI);
+            if(Garden)GUI.DrawTexture(new Rect(gx-14,gy-14,28,28),picnicFlower);
+            else if(SpaceMap)Glint(gx,gy,15);
+            else if(Ocean)Pearl(gx,gy,10);
+            else if(Camp)Marshmallow(gx,gy,0xffefd4);
+            else Pic(Bowl.Seed,gx,gy,10,180*t);
         }
-        foreach(var pet in room.pets)if(pet.heart>0)
+        foreach(var pet in room.pets)if(room.eventTime<=0&&pet!=room.held&&pet.heart>0)
             RoomHeart(pet.x+(pet==room.speaker?pet.radius:0),RoomTop+pet.y-pet.lift-pet.radius-12,pet.heart);
-        DrawSpeech();
+        if(Camp&&room.eventTime<=0)DrawFireflies();
+        if(room.held==null)DrawSpeech();
         Box(14,699,422,86,CardColor,22);
+        if(room.held!=null){DrawHeldPet();return;}
         if(room.focus==null){
             Label(24,702,402,42,L("햄찌를 톡 눌러 인사해 봐요!","Tap a hamster to say hello!","ハムちゃんをタップしてごあいさつ！"),19,AccentColor);
-            Label(24,742,402,32,L("새로 만난 햄찌도 여기에 살아요","New hamsters move in as you unlock them.","仲間が増えるとここに引っ越してくるよ"),15,InkColor);
+            Label(24,742,402,32,SpaceMap?L("행성이나 로켓을 눌러 우주를 탐험해요","Tap a planet or the rocket to explore.","惑星やロケットをタップして冒険しよう"):Ocean?L("조개로 옮기거나 해파리와 산호를 눌러 봐요","Try a shell, or tap a jellyfish or coral.","貝に運んだり、クラゲやサンゴをタップ！"):Camp?L("길게 눌러 옮기거나 랜턴과 반딧불이를 눌러 봐요","Hold and drag, or tap the lantern and fireflies.","長押しで移動。ランタンやホタルをタップ！"):Garden?L("길게 눌러 옮기거나 벚나무와 오리를 눌러 봐요","Hold and drag, or tap the trees and ducks.","長押しで移動。桜やアヒルもタップしてね"):L("새로 만난 햄찌도 여기에 살아요","New hamsters move in as you unlock them.","仲間が増えるとここに引っ越してくるよ"),15,InkColor);
         }else{
             int id=room.focus.id;
             var info=HamInfo(id);
@@ -223,5 +285,6 @@ public partial class HamGame {
             Label(98,705,324,36,info.name+"  ·  "+LevelText(id+1),19,AccentColor);
             Label(98,741,324,34,info.bio,15,InkColor);
         }
+        if((Garden||Camp||Ocean||SpaceMap)&&picnicGuide)DrawPicnicGuide();
     }
 }

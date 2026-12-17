@@ -160,9 +160,16 @@ public partial class HamGame:MonoBehaviour {
         pointer=new Vector2((Input.mousePosition.x-left)/scale,(Screen.height-Input.mousePosition.y-top)/scale);
 #if UNITY_EDITOR
         if(Input.GetKeyDown(KeyCode.F4))ToggleHamsterPreview();
+        if(ranks&&room!=null&&Input.GetKeyDown(KeyCode.F5)){
+            if(Camp||Ocean||SpaceMap)room.StartRoomEvent();
+            else if(Garden)room.ShakeTree(225,true);
+        }
         if(Input.GetKeyDown(KeyCode.F3))
             CycleEditorMap(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
-        if(!ranks&&Input.GetKeyDown(KeyCode.F2)){ToggleTest();return;}
+        if(!ranks&&Input.GetKeyDown(KeyCode.F2)){
+            if(page!=Page.Maps||previewMap!=Theme.Upcoming)ToggleTest();
+            return;
+        }
 #endif
         if(page==Page.Maps){MapInput();return;}
         if(page==Page.Help){HelpInput();return;}
@@ -271,10 +278,10 @@ public partial class HamGame:MonoBehaviour {
     void Button(int i,string text,bool primary=false){
         Rect r=Row(i,MenuTop());
         bool down=pressed==i&&r.Contains(pointer);
-        Box(r.x,r.y+5,r.width,r.height,Ocean?0x114c72u:Camp?0x302b61u:Garden?(primary?0xa64365u:0xc07a8bu):primary?0xb74740u:0xda965du,24);
+        Box(r.x,r.y+5,r.width,r.height,SpaceMap?0x423165u:Ocean?0x114c72u:Camp?0x302b61u:Garden?(primary?0xa64365u:0xc07a8bu):primary?0xb74740u:0xda965du,24);
         if(down)r.y+=4;
-        Box(r.x,r.y,r.width,r.height,Ocean?(primary?0xffbf98u:PanelColor):Camp?(primary?0xffd581u:0xe5eaffu):Garden?(primary?0xce5079u:0xfff6f8u):primary?berry:white,24);
-        Label(r.x,r.y,r.width,r.height,text,primary?23:19,Ocean?InkColor:Camp?0x383466u:primary?white:brown);
+        Box(r.x,r.y,r.width,r.height,SpaceMap?(primary?0xffcd89u:PanelColor):Ocean?(primary?0xffbf98u:PanelColor):Camp?(primary?0xffd581u:0xe5eaffu):Garden?(primary?0xce5079u:0xfff6f8u):primary?berry:white,24);
+        Label(r.x,r.y,r.width,r.height,text,primary?23:19,SpaceMap||Ocean?InkColor:Camp?0x383466u:primary?white:brown);
     }
     void Snack(int level,float x,float y,float r,float t){
         float cycle=Mathf.Repeat(t,3.4f);
@@ -365,9 +372,10 @@ public partial class HamGame:MonoBehaviour {
             if(ranks&&editing&&!renaming&&room==null){GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));NameField();}
             return;
         }
-        Box(0,0,Screen.width,Screen.height,Ocean?0x16577au:Camp?0x22234cu:Garden?0xffd7e3u:0xffdba4u);
+        Box(0,0,Screen.width,Screen.height,SpaceMap?0x181640u:Ocean?0x16577au:Camp?0x22234cu:Garden?0xffd7e3u:0xffdba4u);
         GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
-        if(Ocean){
+        if(SpaceMap){GUI.DrawTexture(new Rect(0,0,450,800),spaceSky);SpaceStars(0);}
+        else if(Ocean){
             GUI.DrawTexture(new Rect(0,0,450,800),oceanSky);
             if(game==null&&!ranks)OceanLife(false);
         }
@@ -385,14 +393,15 @@ public partial class HamGame:MonoBehaviour {
             return;
         }
         Logo(false);
-        Box(20,58,337,56,Ocean?0x197e94u:Camp?0x68679eu:Garden?0xc27691u:0xe39f66u,21);Box(20,54,337,56,Ocean?PanelColor:Camp?0xebefffu:white,21);
+        Box(20,58,337,56,SpaceMap?0x8166d6u:Ocean?0x197e94u:Camp?0x68679eu:Garden?0xc27691u:0xe39f66u,21);Box(20,54,337,56,SpaceMap||Ocean?PanelColor:Camp?0xebefffu:white,21);
         Label(26,57,106,20,TScore,13,berry);Label(26,74,106,32,game.score.ToString("N0"),22);
         Label(134,57,102,20,TBest,13,berry);Label(134,74,102,32,best.ToString("N0"),21);
         Label(238,58,62,46,TNext,15);Pic(next,321,82,20);
-        Box(373,59,56,56,Ocean?0x164260u:Camp?0x39366bu:Garden?0xa64365u:0xad6242u,22);Box(373,54,56,56,Ocean?ActionColor:Camp?0x7571bbu:Garden?0xce5079u:0xde7953u,22);
+        Box(373,59,56,56,SpaceMap?0x382465u:Ocean?0x164260u:Camp?0x39366bu:Garden?0xa64365u:0xad6242u,22);Box(373,54,56,56,SpaceMap||Ocean?ActionColor:Camp?0x7571bbu:Garden?0xce5079u:0xde7953u,22);
         Box(391,71,7,22,white,3);Box(404,71,7,22,white,3);
-        Box(15,131,420,574,Ocean?0x165a80u:Camp?0x534f93u:Garden?0xaf5373u:0xbe7149u,30);Box(15,126,420,574,Ocean?0x5bd8cfu:Camp?0x96c5edu:Garden?0xed91aeu:0xeb995du,30);
-        if(Ocean){
+        Box(15,131,420,574,SpaceMap?0x473687u:Ocean?0x165a80u:Camp?0x534f93u:Garden?0xaf5373u:0xbe7149u,30);Box(15,126,420,574,SpaceMap?0xb49bffu:Ocean?0x5bd8cfu:Camp?0x96c5edu:Garden?0xed91aeu:0xeb995du,30);
+        if(SpaceMap)GUI.DrawTexture(new Rect(24,135,402,555),spaceBowl);
+        else if(Ocean){
             GUI.DrawTexture(new Rect(24,135,402,555),oceanBowl);
             if(!paused&&!game.Over)OceanLife(true);
         }else if(Camp){
@@ -405,7 +414,7 @@ public partial class HamGame:MonoBehaviour {
             Box(24,135,402,555,0xfff6dc,22);
             for(int i=0;i<10;i++)Box(26+i*40,653+(i%3)*7,39,24,0xfce6bb,12);
         }
-        for(int i=30;i<420;i+=20)Box(i,231,11,3,game.danger>0?berry:Ocean?0x4d9baeu:Camp?0x928dc4u:0xe8af87u,1);
+        for(int i=30;i<420;i+=20)Box(i,231,11,3,game.danger>0?berry:SpaceMap?0x7863ccu:Ocean?0x4d9baeu:Camp?0x928dc4u:0xe8af87u,1);
         if(game.danger>0)Box(25,230,400*game.danger/1.6f,5,berry,2);
         if(count==0){
             Pic(0,154,391,27,-12);Label(185,367,30,48,"+",24);
@@ -428,7 +437,7 @@ public partial class HamGame:MonoBehaviour {
             Pic(current,x,170,Mathf.Min(35,Bowl.Size[current]));
         }
         if(points)foreach(var p in pops)Label(Mathf.Clamp(p.x,70,380)-70,p.y-30-(Time.time-p.time)*57,140,32,p.text,21,berry);
-        Box(16,718,418,68,Ocean?PanelColor:white,23);
+        Box(16,718,418,68,SpaceMap||Ocean?PanelColor:white,23);
 #if UNITY_EDITOR
         if(testing){
             float half=14+current*.72f;

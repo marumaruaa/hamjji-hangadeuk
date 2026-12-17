@@ -127,43 +127,91 @@ function camp(){
  })
  render('Camp',.58)
 }
-// Moonlit reef: suspended chords, glassy echoes and a rising bubble tone.
+// Reef Hop: a 32-bar marimba swing at 112 BPM.
 function ocean(){
- const beat=60/76
- const chords=[[38,53,57,60,64],[36,52,55,59,62],[34,50,53,57,60],[33,48,52,55,60],
-  [31,50,53,57,62],[34,48,53,57,62],[36,52,55,60,62],[33,49,52,55,59]]
- const theme=[[76,81,79],[76,74,0],[72,77,81],[79,76,0],[74,69,72],[77,76,72],[74,79,83],[81,76,73],
-  [74,81,84],[83,79,76],[77,81,86],[84,79,0],[81,77,74],[72,74,77],[79,76,74],[73,69,0]]
- start(beat*64)
- theme.forEach((notes,bar)=>{
-   const at=bar*4*beat,c=chords[bar%8]
-   key(at,c[0],beat*3,.25,'bass')
-   c.slice(1).forEach((n,i)=>{
-     const f=tau*hz(n)
-     voice(at+i*.05,beat*5,.048,t=>Math.sin(Math.PI*t/(beat*5))**2*
-       (Math.sin(f*t)+.52*Math.sin(f*t*1.003)),.18)
-     key(at+(i+.5)*beat,n+12,1.35,.082,'wood')
-   })
-   notes.forEach((n,i)=>{
+ const {sin,cos,exp,PI}=Math, bar=240/112, length=bar*32
+ start(length)
+ const harmony=[
+  [38,50,57,61,64],[33,52,57,59,64],[35,50,54,57,61],[31,50,54,57,62],
+  [38,50,54,57,64],[40,52,55,59,62],[31,50,54,57,59],[33,52,55,59,62],
+  [35,50,54,57,61],[30,49,52,57,61],[31,50,54,57,62],[38,50,57,61,64],
+  [40,52,55,59,62],[31,50,54,57,61],[33,52,57,59,62],[33,52,55,57,61]]
+ const tune=[
+  [69,76,78,81],[76,73,0],[74,78,76,73],[71,69,0],
+  [69,76,78,81],[83,79,76],[74,71,69],[71,76,0],
+  [78,81,85,83],[81,76,73],[74,78,81,83],[81,76,0],
+  [79,76,74,71],[69,74,78],[76,71,74],[73,69,0]]
+ // Swing eighths, with a higher answering phrase on the second pass.
+ for(let i=0;i<32;i++){
+   const [root,...chord]=harmony[i%16],at=i*bar,beat=bar/4
+   const notes=tune[i%16],answer=i>=16
+   const times=answer?[0,.57,1.57,2.57]:[0,1,1.57,2.57]
+   notes.forEach((n,k)=>{
      if(!n)return
-     const time=at+[0,1.5,2.5][i]*beat
-     key(time,n,2,.175)
-     key(time+.012,n+12,1.35,.034,'bell')
-     key(time+.75*beat,n,1.7,.046,'bell')
+     const when=at+beat*times[k],f=tau*hz(n)
+     voice(when,.79,k?.18:.22,t=>{
+       const p=f*t
+       return exp(-5*t)*(sin(p)+.26*sin(2*p)+.23*exp(-12*t)*sin(4.01*p))
+     },.006)
+     if(answer&&k===0)key(when,n+12,.48,.043,'bell')
    })
-   if(bar%2===1)for(let k=0;k<3;k++){
-     const f=hz(c[k+1]+24)
-     voice(at+beat*3.2+k*.14,.32,.041,t=>Math.sin(tau*f*t*(1+.8*t))*Math.exp(-13*t),.025)
+   if(i%4!==3)key(at+3.57*beat,tune[(i+1)%16][0],.43,.105,'wood')
+   else key(at+3*beat,chord[1]+12,.6,.12,'bell')
+   for(let j=0;j<4;j++){
+     const tick=at+j*beat
+     if(j%2===0){
+       key(tick,root+(j===2?7:0),.48,.19,'bass')
+       voice(tick,.22,.084,t=>sin(tau*91*t)*exp(-18*t))
+     }else{
+       voice(tick,.105,.047,t=>exp(-44*t)*(sin(tau*690*t)+.46*sin(tau*1090*t)),.002)
+     }
+     if(j!==3||i%4!==3){
+       chord.slice(1).forEach((n,k)=>key(tick+.57*beat+k*.009,n,.22,.057,'felt'))
+     }
    }
- })
+   if(answer||i%4===1)key(at+2.57*beat,root+12,.27,.11,'bass')
+ }
  render('Ocean',.62)
 }
+// Galaxy Playground: soft synth arpeggios, a syncopated bass and a star-like lead.
+function space(){
+ const beat=60/104,bar=beat*4
+ start(16*bar)
+ const progression=[[41,57,60,64,67],[43,55,59,62,69],[40,55,59,62,64],[45,57,60,64,71],
+  [38,53,57,60,64],[43,55,59,62,69],[36,55,60,64,71],[36,55,58,64,69]]
+ const melody=[[81,79,76],[74,79,83],[79,76,74],[72,76,81],[77,76,72],[74,71,74],[76,79,84],[82,79,76],
+  [81,84,88],[86,83,79],[83,79,76],[81,76,72],[74,77,81],[79,74,71],[72,76,79],[76,72,67]]
+ melody.forEach((notes,i)=>{
+  const [root,...c]=progression[i%8],at=i*bar
+  for(const j of [0,1.5,2.5])key(at+j*beat,root+(j===1.5?12:0),.57,.16,'bass')
+  for(let j=0;j<8;j++)key(at+j*beat/2,c[[0,1,2,3,2,1,3,2][j]],.45,.075,'wood')
+  notes.forEach((n,k)=>{
+   const time=at+[0,1.5,2.5][k]*beat,f=tau*hz(n)
+   voice(time,1.75,.144,t=>Math.exp(-2.9*t)*(Math.sin(f*t+.36*Math.sin(f*2*t))+.32*Math.sin(f*t*1.004)),.024)
+   key(time+beat*.75,n,.87,.039,'bell')
+  })
+  c.forEach(n=>voice(at,bar*1.6,.033,t=>Math.sin(Math.PI*t/(bar*1.6))**2*Math.sin(tau*hz(n)*t)))
+ })
+ render('Space',.56)
+}
+function quack(){
+ start(.66)
+ for(const at of [0,.29])voice(at,.23,.6,t=>{
+   const p=tau*(at?395:445)*t*(1-.9*t)
+   return Math.sin(Math.PI*t/.23)**.6*(Math.sin(p)+.7*Math.sin(2*p)+.5*Math.sin(3*p)+.22*Math.sin(5*p))
+ },.018)
+ render('Quack',.53)
+}
+if(process.argv.includes('--space')){space();process.exit(0)}
+if(process.argv.includes('--picnic')){quack();process.exit(0)}
 if(process.argv.includes('--ocean')){ocean();process.exit(0)}
 if(process.argv.includes('--camp')){camp();process.exit(0)}
 garden()
 if(process.argv.includes('--garden'))process.exit(0)
 camp()
 ocean()
+space()
+quack()
 const menu=music(false),game=music(true)
 function cue(name,len,fn){start(len);fn();render(name,.66)}
 function slide(at,f,g,d,a=1){voice(at,d,a,t=>Math.sin(tau*t*(f+(g-f)*t/(2*d)))*Math.exp(-2.4*t/d))}

@@ -16,7 +16,10 @@ public partial class HamGame {
         if(renaming||privacyBusy)return;
         previewAllHamsters=!previewAllHamsters;
         if(!previewAllHamsters&&PreviewOnly)selected=profile.icon;
-        if(room!=null)room=new RoomLife(VisibleMask,System.Environment.TickCount);
+        if(room!=null){
+            room=new RoomLife(VisibleMask,System.Environment.TickCount);
+            room.SetActivities(Garden,Camp,Ocean,SpaceMap);pressedPet=null;
+        }
     }
 #else
     bool Practice=>false;
@@ -173,9 +176,9 @@ public partial class HamGame {
     bool Valid(string s)=>names.Check(s)==NicknameFilter.Result.Allowed;
     void NameField(){
         // Start with an empty style in the garden so high-DPI skins cannot overlay a dark field.
-        var style=Garden||Ocean?new GUIStyle():new GUIStyle(GUI.skin.textField);
+        var style=Garden||Ocean||SpaceMap?new GUIStyle():new GUIStyle(GUI.skin.textField);
         style.font=nameFont;style.fontSize=21;style.alignment=TextAnchor.MiddleCenter;
-        if(Garden||Ocean)style.padding=new RectOffset(8,8,0,0);
+        if(Garden||Ocean||SpaceMap)style.padding=new RectOffset(8,8,0,0);
         if(CurrentMap!=Theme.Home){
             if(Event.current.type==EventType.Repaint){
                 Box(44,152,242,54,OutlineColor,17);

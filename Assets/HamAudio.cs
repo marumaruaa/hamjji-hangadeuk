@@ -2,7 +2,7 @@ using UnityEngine;
 using System.Collections.Generic;
 
 public partial class HamGame {
-    AudioSource cafe,playing,springMusic,campMusic,oceanMusic;
+    AudioSource cafe,playing,springMusic,campMusic,oceanMusic,spaceMusic;
     readonly AudioSource[] voices=new AudioSource[8];
     readonly Dictionary<string,AudioClip> sounds=new Dictionary<string,AudioClip>();
     int musicVol,soundVol,voice;
@@ -25,8 +25,9 @@ public partial class HamGame {
         cafe=Music("Cafe");playing=Music("Play");springMusic=Music("Garden");
         campMusic=Music("Camp");
         oceanMusic=Music("Ocean");
+        spaceMusic=Music("Space");
         for(int i=0;i<voices.Length;i++)voices[i]=Source();
-        foreach(string id in new[]{"Tap","Drop","Land","Merge","Seed","Nibble","Squeak","Crown","Final","Over"})
+        foreach(string id in new[]{"Tap","Drop","Land","Merge","Seed","Nibble","Squeak","Crown","Final","Over","Quack"})
             sounds[id]=Resources.Load<AudioClip>("Sound/"+id);
     }
     void Fade(AudioSource a,float target){
@@ -39,6 +40,7 @@ public partial class HamGame {
         Fade(cafe,CurrentMap==Theme.Home&&game==null?v:0);
         Fade(playing,CurrentMap!=Theme.Home||game==null||game.Over?0:paused?v*.35f:v);
         Fade(campMusic,!Camp||game!=null&&game.Over?0:paused?v*.35f:v);
+        Fade(spaceMusic,!SpaceMap||game!=null&&game.Over?0:paused?v*.35f:v);
         Fade(oceanMusic,!Ocean||game!=null&&game.Over?0:paused?v*.35f:v);
         Fade(springMusic,!Garden||game!=null&&game.Over?0:paused?v*.35f:v);
     }
