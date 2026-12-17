@@ -2,8 +2,155 @@ using UnityEngine;
 
 public partial class HamGame {
     RoomLife room;
+    RoomLife village;
+    Theme villageMap;
+    int villageMask;
+    bool loadingLobby=true;
+    float loadFraction,infoUntil;
+    Texture2D villageArt,lobbyMapIcon,lobbySettingsIcon,lobbyExitIcon;
+    Texture2D lobbyCrownIcon,lobbyHelpIcon;
+
+    System.Collections.IEnumerator PrepareLobby(){
+        lobbyMapIcon=Resources.Load<Texture2D>("LobbyMap");
+        lobbySettingsIcon=Resources.Load<Texture2D>("LobbySettings");
+        lobbyExitIcon=Resources.Load<Texture2D>("LobbyExit");
+        lobbyCrownIcon=Resources.Load<Texture2D>("LobbyCrown");
+        lobbyHelpIcon=Resources.Load<Texture2D>("LobbyHelp");
+        var walk=Resources.LoadAsync<Texture2D>("RoomWalk");
+        float start=Time.realtimeSinceStartup;
+        do{
+            loadFraction=Mathf.Min(walk.isDone?1:walk.progress, (Time.realtimeSinceStartup-start)/1.35f);
+            yield return null;
+        }while(loadFraction<1);
+        roomWalk=(Texture2D)walk.asset;
+        EnsureVillage();
+        loadingLobby=false;
+    }
+    void EnsureVillage(){
+        if(village!=null&&villageMap==CurrentMap&&villageMask==VisibleMask&&roomArt==villageArt)return;
+        if(village==null||villageMap!=CurrentMap)ResetPicnicGuide();
+        villageMap=CurrentMap;villageMask=VisibleMask;
+        LoadRoomArt();
+        villageArt=roomArt;
+        village=new RoomLife(villageMask,System.Environment.TickCount);
+        village.SetActivities(Garden,Camp,Ocean,SpaceMap);
+        pressedPet=null;infoUntil=0;pressed=-1;
+    }
+    Rect LobbyRect(int id){
+        float y=5+RoomHeaderOffset,bottom=724-RoomHeaderOffset;
+        return id switch {
+            0=>new Rect(105,bottom,240,68),
+            1=>new Rect(16,bottom,72,68),
+            2=>new Rect(14,y,177,54),
+            3=>new Rect(382,y,54,54),
+            4=>new Rect(362,bottom,72,68),
+            5=>new Rect(387,y+61,44,44),
+            6=>new Rect(19,y+61,44,44),
+            8 when CurrentMap!=Theme.Home=>new Rect(87,y+61,276,44),
+#if UNITY_EDITOR || UNITY_IOS
+            7=>new Rect(201,y,170,54),
+#endif
+            _=>default
+        };
+    }
+    int LobbyInput(){
+        EnsureVillage();
+        // Room drawing and activities share a context with the profile's room.
+        room=village;
+        try{
+#if UNITY_EDITOR
+            if(Input.GetKeyDown(KeyCode.F5)){
+                if(Garden)room.ShakeTree(225,true);
+                else if(Camp||Ocean||SpaceMap)room.StartRoomEvent();
+            }
+#endif
+            room.Step(Mathf.Min(.05f,Time.deltaTime));
+            int hit=-1;
+            for(int i=0;i<=8;i++)if(LobbyRect(i).Contains(pointer))hit=i;
+            if(pressed>=0||Input.GetMouseButtonDown(0)&&hit>=0)return hit;
+            if(room.eventTime>0){pressedPet=null;return -2;}
+            bool up=Input.GetMouseButtonUp(0);
+            if(CurrentMap==Theme.Home||!PicnicInput(up)){
+                if(up&&room.Tap(pointer.x,pointer.y-RoomTop))Sound("Squeak",.28f);
+            }
+            if(up&&room.focus!=null)
+                infoUntil=room.Nearest(pointer.x,pointer.y-RoomTop)==room.focus?Time.unscaledTime+3:0;
+            return -2;
+        }finally{room=null;}
+    }
+    void DrawRoomEdges(Rect b){
+        // Preserve the room's aspect ratio and use the map sky outside its playable area.
+        Texture2D sky=SpaceMap?spaceSky:Ocean?oceanSky:Camp?campSky:Garden?gardenSky:null;
+        if(sky){
+            GUI.DrawTexture(b,sky,ScaleMode.ScaleAndCrop);
+            Box(b.x,b.y,b.width,b.height,CardColor,0,.12f);
+        }else{
+            Box(b.x,b.y,b.width,b.height,0xffdba4);
+            for(float x=b.x;x<b.xMax;x+=44)Box(x,b.y,22,b.height,white,0,.22f);
+            for(float y=b.y;y<b.yMax;y+=44)Box(b.x,y,b.width,22,white,0,.22f);
+        }
+        Box(-4,RoomTop-4,458,608,OutlineColor,4,.6f);
+        Box(-2,RoomTop-2,454,604,PanelColor,2);
+    }
+    Rect LobbyTile(int id){
+        var r=LobbyRect(id);
+        float radius=id==0?32:id==1||id==4?22:27;
+        Box(r.x,r.y+5,r.width,r.height,OutlineColor,radius);
+        if(pressed==id&&r.Contains(pointer))r.y+=4;
+        Box(r.x,r.y,r.width,r.height,PanelColor,radius);
+        if(id==0)Box(r.x+4,r.y+4,r.width-8,r.height-8,ActionColor,radius-4);
+        return r;
+    }
+    void DrawLobby(){
+        EnsureVillage();
+        room=village;
+        try{DrawRoom(true);}finally{room=null;}
+        if(village.held!=null)return;
+        var r=LobbyTile(2);
+        Pic(profile.icon,43,r.y+27,23);
+        Label(70,r.y+3,110,26,profile.nick,17,InkColor);
+        Label(70,r.y+28,110,21,THamProfile,12,AccentColor);
+#if UNITY_EDITOR || UNITY_IOS
+        r=LobbyTile(7);
+        Pic(Bowl.Seed,225,r.y+27,15,-24);
+        Label(244,r.y,77,54,seedWallet.balance.ToString("N0"),19,InkColor);
+        Box(325,r.y+8,38,38,ActionColor,19);
+        Label(325,r.y+6,38,38,"+",26,ActionInk);
+#endif
+        r=LobbyTile(3);
+        GUI.DrawTexture(new Rect(r.center.x-20,r.center.y-20,40,40),lobbySettingsIcon);
+        r=LobbyTile(6);
+        GUI.DrawTexture(new Rect(r.center.x-18,r.center.y-18,36,36),lobbyCrownIcon);
+        r=LobbyTile(5);
+        GUI.DrawTexture(new Rect(r.center.x-16,r.center.y-16,32,32),lobbyHelpIcon);
+        float nameY=LobbyRect(5).y+3;
+        Box(87,nameY+3,276,38,OutlineColor,19);
+        Box(87,nameY,276,38,PanelColor,19);
+        Label(116,nameY,218,38,MapName(CurrentMap),18,InkColor);
+        if(CurrentMap!=Theme.Home){
+            Box(329,nameY+6,26,26,SoftColor,13);
+            Label(329,nameY+5,26,26,"i",17,InkColor);
+        }
+        r=LobbyTile(0);
+        Label(151,r.y,169,66,TPlay,29,ActionInk);
+        for(int i=0;i<10;i++)Box(138+2*i,r.y+21+i*1.25f,3,26-i*2.5f,ActionInk,1);
+        r=LobbyTile(1);
+        GUI.DrawTexture(new Rect(r.center.x-24,r.y+5,48,36),lobbyMapIcon,ScaleMode.ScaleToFit);
+        Label(19,r.y+39,66,25,TMaps,14,InkColor);
+        r=LobbyTile(4);
+        GUI.DrawTexture(new Rect(r.center.x-18,r.y+5,36,36),lobbyExitIcon);
+        Label(365,r.y+39,66,25,TExit,14,InkColor);
+        if(village.focus!=null&&Time.unscaledTime<infoUntil){
+            var info=HamInfo(village.focus.id);
+            Box(30,606,390,74,PanelColor,24,.96f);
+            Label(40,608,370,32,info.name,19,AccentColor);
+            Label(40,640,370,32,info.bio,15,InkColor);
+        }
+        if(page==Page.Home&&picnicGuide)DrawPicnicGuide();
+    }
     Texture2D roomArt,roomWalk;
-    const float RoomTop=86;
+    // Keep the second toolbar above the scene, including its shadow, on short screens.
+    float RoomTop=>Mathf.Max(86,120+RoomHeaderOffset);
     string RoomTitle=>L("햄찌의 하루","Hammy House","ハムの一日");
     void LoadRoomArt(){
         roomArt=Resources.Load<Texture2D>(SpaceMap?"SpaceRoom":Ocean?"OceanRoom":Camp?"CampRoom":Garden?"GardenRoom":"HamRoom");
@@ -214,10 +361,12 @@ public partial class HamGame {
         GUI.color=old;
     }
     float RoomHeaderOffset=>-.65f*extraY;
-    void DrawRoom(){
+    void DrawRoom(bool lobbyView=false){
         var bounds=FullScreenRect;
-        Box(bounds.x,bounds.y,bounds.width,bounds.height,PanelColor);
         var layout=GUI.matrix;
+        if(lobbyView)DrawRoomEdges(bounds);
+        else{
+        Box(bounds.x,bounds.y,bounds.width,bounds.height,PanelColor);
         GUI.matrix=layout*Matrix4x4.Translate(Vector3.up*RoomHeaderOffset);
         Chip(12,17,100,54,TBack);
         Label(114,12,222,62,RoomTitle,27,Camp?AccentColor:InkColor);
@@ -225,6 +374,7 @@ public partial class HamGame {
         Label(350,24,85,40,room.pets.Count+" / "+(Bowl.MaxLevel+1),17,InkColor);
         if(Garden||Camp||Ocean||SpaceMap)Chip(302,22,42,42,"?");
         GUI.matrix=layout;
+        }
         GUI.DrawTexture(new Rect(0,RoomTop,450,600),roomArt);
         if(SpaceMap){SpaceStars(RoomTop);DrawRocket();if(room.eventTime>0)SpaceVisit();}
         else if(Ocean){OceanLife(false,true);if(room.eventTime>0)WhaleVisit();}
@@ -278,6 +428,13 @@ public partial class HamGame {
             RoomHeart(pet.x+(pet==room.speaker?pet.radius:0),RoomTop+pet.y-pet.lift-pet.radius-12,pet.heart);
         if(Camp&&room.eventTime<=0)DrawFireflies();
         if(room.held==null)DrawSpeech();
+        if(lobbyView){
+            if(room.held!=null){
+                Box(14,699,422,86,CardColor,22);
+                DrawHeldPet();
+            }
+            return;
+        }
         GUI.matrix=layout*Matrix4x4.Translate(Vector3.up*(.65f*extraY));
         Box(14,699,422,86,CardColor,22);
         if(room.held!=null){GUI.matrix=layout;DrawHeldPet();return;}

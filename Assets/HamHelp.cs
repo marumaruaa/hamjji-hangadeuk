@@ -2,8 +2,6 @@ using UnityEngine;
 
 public partial class HamGame {
     int helpTab;
-    Rect HelpButton=>new Rect(202,690+.8f*extraY,46,46);
-    Rect RankingButton=>new Rect(202,743+.9f*extraY,46,46);
     const string FeedbackEmail="whwjdgns1130@gmail.com";
     Rect HelpControl(int i)=>i switch {
         3=>new Rect(31,688,130,58),
@@ -18,36 +16,6 @@ public partial class HamGame {
     void ComposeFeedback(){
         string subject=L("햄찌가 한가득 피드백","Hamster Game Feedback","ハムちゃんゲームへのご意見");
         Application.OpenURL("mailto:"+FeedbackEmail+"?subject="+System.Uri.EscapeDataString(subject));
-    }
-    void DrawHelpButton(){
-        Rect Circle(Rect r,int id){
-            Box(r.x,r.y+4,r.width,r.height,OutlineColor,r.width/2);
-            if(pressed==id&&r.Contains(pointer))r.y+=3;
-            Box(r.x,r.y,r.width,r.height,PanelColor,r.width/2);
-            return r;
-        }
-        var r=Circle(HelpButton,5);
-        Label(r.x,r.y,r.width,r.height,"?",25,AccentColor);
-        var center=Circle(RankingButton,6).center;
-        float x=center.x,y=center.y;
-        const uint gold=0xffcb37,edge=0xb86720;
-        var old=GUI.matrix;
-        for(int i=-1;i<=1;i++){
-            float dx=x+i*10,dy=y+(i==0?-3:0);
-            GUI.matrix=old*Matrix4x4.TRS(new Vector3(dx,dy),Quaternion.Euler(0,0,i*45+45),Vector3.one);
-            Box(-7,-7,14,14,edge,2);
-            Box(-5,-5,10,10,gold,1);
-            GUI.matrix=old;
-        }
-        Box(x-15,y-3,30,14,edge,4);
-        Box(x-13,y-5,26,14,gold,3);
-        for(int i=-1;i<=1;i++){
-            float dx=x+i*15,dy=y-(i==0?12:7);
-            Box(dx-3,dy-3,6,6,edge,3);
-            Box(dx-2,dy-2,4,4,0xffe97b,2);
-        }
-        Box(x-12,y+5,24,2,0xffee90,1);
-        Box(x-3,y-4,6,8,berry,3);
     }
     void HelpInput(){
         if(feedbackOpen){
@@ -157,7 +125,7 @@ public partial class HamGame {
         Label(35,637,380,28,L("‘적용하기’를 누르면 배경과 음악이 바뀌어요.","Tap Apply to change the scenery and music.","「決定」で背景と音楽が変わるよ。"),16,InkColor);
     }
     void RoomGuide(){
-        Label(36,192,378,42,THamProfile+"  >  "+RoomTitle,17,AccentColor);
+        Label(36,192,378,42,L("메인 화면에서 햄찌와 놀아요","Play with hammies on the home screen","ホーム画面でハムちゃんと遊ぼう"),17,AccentColor);
         GUI.DrawTextureWithTexCoords(new Rect(40,244,370,165),roomArt,new Rect(0,.42f,1,.335f));
         Pic(5,101,358,31,0,Bowl.Ball.Face.Blink);
         Pic(0,217,365,29,0,Bowl.Ball.Face.Happy);Pic(1,309,356,35);

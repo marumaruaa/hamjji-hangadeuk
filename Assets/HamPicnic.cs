@@ -11,9 +11,9 @@ public partial class HamGame {
             if(!Input.GetMouseButtonDown(0)||room.held!=null||!new Rect(302,22+RoomHeaderOffset,42,42).Contains(pointer))return false;
             pressedPet=null;picnicGuide=true;Sound("Tap");return true;
         }
-        bool hide=tap&&new Rect(42,639,204,58).Contains(pointer);
-        if(hide||Input.GetKeyDown(KeyCode.Escape)||(tap&&new Rect(258,639,150,58).Contains(pointer))){
-            if(hide){PlayerPrefs.SetInt(PicnicGuideKey,1);PlayerPrefs.Save();}
+        bool toggle=tap&&new Rect(42,639,204,58).Contains(pointer);
+        if(toggle||Input.GetKeyDown(KeyCode.Escape)||(tap&&new Rect(258,639,150,58).Contains(pointer))){
+            if(toggle){PlayerPrefs.SetInt(PicnicGuideKey,PlayerPrefs.GetInt(PicnicGuideKey)==0?1:0);PlayerPrefs.Save();}
             picnicGuide=false;Sound("Tap");
         }
         return true;
@@ -86,7 +86,9 @@ public partial class HamGame {
             L("가끔 정원 가득 벚꽃비가 내려요.","Sometimes petals fill the whole garden.","ときどき庭いっぱいに桜が舞うよ。"),
             L("그때 햄찌들 머리 위를 살펴봐요!","Look at the hamsters’ heads when it rains!","その時はハムちゃんの頭に注目！"));
         }
-        Chip(42,639,204,58,L("다시 보지 않기","Don't show again","次回から表示しない"));
+        Chip(42,639,204,58,PlayerPrefs.GetInt(PicnicGuideKey)==0
+            ?L("다시 보지 않기","Don't show again","次回から表示しない")
+            :L("자동 안내 켜기","Show on entry","自動表示をオン"));
         Chip(258,639,150,58,L("닫기","Close","閉じる"),true);
     }
     Texture2D picnicDuck,picnicSwing,picnicFlower;

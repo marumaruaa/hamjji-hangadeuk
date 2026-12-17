@@ -39,6 +39,7 @@ public partial class HamGame:MonoBehaviour {
         InitMaps();
         guide=PlayerPrefs.GetInt("guide",1)!=0;
         points=PlayerPrefs.GetInt("points",1)!=0;
+        StartCoroutine(PrepareLobby());
     }
     void ResetGame(){
         page=Page.Play;
@@ -78,9 +79,11 @@ public partial class HamGame:MonoBehaviour {
         int rows=page==Page.Options?7:page==Page.Home?5:page==Page.Exit?2:page==Page.Play&&!game.Over?4:3;
         float y=MenuTop();
         int target=-1;
-        for(int i=0;i<rows;i++)if(Row(i,y).Contains(pointer))target=i;
-        if(page==Page.Home&&HelpButton.Contains(pointer))target=5;
-        if(page==Page.Home&&RankingButton.Contains(pointer))target=6;
+        if(page==Page.Home){
+            target=LobbyInput();
+            if(target==-2)return;
+        }
+        else for(int i=0;i<rows;i++)if(Row(i,y).Contains(pointer))target=i;
         if(Input.GetMouseButtonDown(0))pressed=target;
         if(!Input.GetMouseButtonUp(0))return;
         int choice=pressed;pressed=-1;
@@ -96,6 +99,10 @@ public partial class HamGame:MonoBehaviour {
                 else if(choice==4)page=Page.Exit;
                 else if(choice==5){helpTab=0;page=Page.Help;}
                 else if(choice==6)ShowRanks();
+                else if(choice==8)picnicGuide=true;
+#if UNITY_EDITOR || UNITY_IOS
+                else if(choice==7)OpenSeeds(false);
+#endif
                 break;
             case Page.Options:
                 if(choice==0)guide=!guide;
@@ -171,6 +178,7 @@ public partial class HamGame:MonoBehaviour {
         extraY=Mathf.Clamp((area.height/scale-800)*.4f,0,90);
         left=area.center.x-225*scale;top=Screen.height-area.center.y-400*scale;
         pointer=new Vector2((Input.mousePosition.x-left)/scale,(Screen.height-Input.mousePosition.y-top)/scale);
+        if(loadingLobby)return;
         if(policyOpen){PolicyInput();return;}
 #if UNITY_EDITOR || UNITY_IOS
         if(seedDialog){SeedInput();return;}
@@ -190,6 +198,13 @@ public partial class HamGame:MonoBehaviour {
 #endif
         if(page==Page.Maps){MapInput();return;}
         if(page==Page.Help){HelpInput();return;}
+        if(page==Page.Home&&!ranks){
+            EnsureVillage();
+            if(picnicGuide){
+                PicnicGuideInput(Input.GetMouseButtonUp(0));
+                return;
+            }
+        }
         if(ranks){RankInput();return;}if(Input.GetKeyDown(KeyCode.Escape)){
 #if UNITY_EDITOR
             pressedStage=-1;
@@ -334,7 +349,7 @@ public partial class HamGame:MonoBehaviour {
         Pic(Bowl.Seed,349,769,9,31);
         Pic(Bowl.Seed,359,761,8,-12);
     }
-    void DrawHome(){
+    void DrawWelcome(){
         float blink=Time.unscaledTime%3.6f;
         var eyes=blink<.045f||blink>=.145f&&blink<.19f ? Bowl.Ball.Face.Half :
             blink<.145f ? Bowl.Ball.Face.Blink : Bowl.Ball.Face.Open;
@@ -347,12 +362,17 @@ public partial class HamGame:MonoBehaviour {
         Pic(0,225,293,99,0,eyes);
         Pic(Bowl.Seed,78,230,15,-55);Pic(Bowl.Seed,376,212,13,22);
         GUI.matrix=layout;
-        if(page==Page.Home){
+        if(loadingLobby)
+        {
             GUI.matrix=layout*Matrix4x4.Translate(Vector3.up*extraY);
             DrawFriends();
             GUI.matrix=layout;
-            Button(0,TPlay,true);Button(1,TMaps);Button(2,THamProfile);Button(3,TSettings);Button(4,TExit);
-            DrawHelpButton();
+            Box(79,486,292,24,PanelColor,12);
+            float fill=14+266*loadFraction;
+            Box(85,491,fill,14,ActionColor,7);
+            Pic(Bowl.Seed,85+fill,498,19,loadFraction*360);
+            Box(119,540,212,44,PanelColor,22);
+            Label(125,540,200,44,L("햄찌들이 모이는 중","Gathering hammies","ハムちゃん集合中")+"...",17,InkColor);
         }
     }
     void Dialog(){
@@ -398,6 +418,14 @@ public partial class HamGame:MonoBehaviour {
         Box(0,0,Screen.width,Screen.height,SpaceMap?0x181640u:Ocean?0x16577au:Camp?0x22234cu:Garden?0xffd7e3u:0xffdba4u);
         GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
         if(policyOpen){DrawPolicy();return;}
+        if(!loadingLobby&&!ranks&&game==null&&page!=Page.Help&&page!=Page.Maps){
+            DrawLobby();
+            if(page!=Page.Home)Dialog();
+#if UNITY_EDITOR || UNITY_IOS
+            if(seedDialog)DrawSeedDialog();
+#endif
+            return;
+        }
         if(SpaceMap){GUI.DrawTexture(FullScreenRect,spaceSky,ScaleMode.ScaleAndCrop);SpaceStars(0);}
         else if(Ocean){
             GUI.DrawTexture(FullScreenRect,oceanSky,ScaleMode.ScaleAndCrop);
@@ -408,11 +436,11 @@ public partial class HamGame:MonoBehaviour {
         else for(int i=-600;i<1200;i+=44){
             Box(i,-600,22,2000,white,0,.23f);Box(-600,i,1800,22,white,0,.23f);
         }
+        if(loadingLobby){DrawWelcome();return;}
         if(ranks){DrawRanks();return;}
         if(page==Page.Help){DrawHelp();return;}
         if(game==null){
-            DrawHome();
-            if(page==Page.Maps)DrawMaps();
+            if(page==Page.Maps){DrawWelcome();DrawMaps();}
             else if(page!=Page.Home)Dialog();
             return;
         }

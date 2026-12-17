@@ -322,7 +322,6 @@ public partial class HamGame {
             if(ProfileTopUp.Contains(pointer)){OpenSeeds(false);return;}
 #endif
             if(Hit(28,713,185,58)){CloseProfile();return;}
-            if(Hit(266,29,145,52)){OpenRoom();return;}
             if(Hit(296,152,110,54))draft=RandomNick();
             for(int i=0;i<IntroCount;i++)if(Slot(i).Contains(pointer)&&HasIntro(i)){
                 OpenIntro(i);
@@ -373,16 +372,7 @@ public partial class HamGame {
         if(choosingRename){DrawRenameChoice();return;}
         if(renaming){DrawRename();return;}
         if(editing){
-            Label(30,29,210,52,TMyHam,28,InkColor);
-            uint roomButton=CurrentMap switch {
-                Theme.Garden=>0xff96beu,
-                Theme.Camp=>0x9faefau,
-                Theme.Ocean=>0x63d2ceu,
-                Theme.Space=>0xb19afau,
-                _=>0xffbf80u
-            };
-            Box(266,29,145,52,roomButton,18);
-            Label(266,29,145,52,RoomTitle,18,Camp?0x302e55u:InkColor);
+            Label(0,29,450,52,TMyHam,28,InkColor);
         }else Label(0,29,450,49,TBoard,30,InkColor);
         Chip(28,713,185,58,editing?TCancel:loadingRanks?L("불러오는 중","Loading…","読み込み中"):TRefreshRanks);
         if(!editing)Chip(237,713,185,58,TBack,true);

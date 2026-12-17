@@ -44,18 +44,12 @@ public partial class HamGame {
         Box(30,146,390,442,CardColor,22);
         Label(46,159,358,44,section.Substring(0,split),20,AccentColor);
         string body=section.Substring(split+1);
-        float offset=0;
-        if(JP&&body.StartsWith("조정훈\n")){
-            Label(50,214,350,32,"조정훈",19,InkColor);
-            body=body.Substring(body.IndexOf('\n')+1);
-            offset=38;
-        }
         var content=new GUIContent(body.Replace("\n","\n\n"));
         var style=new GUIStyle{font=font,
             fontSize=JP?17:19,wordWrap=true,alignment=TextAnchor.UpperLeft};
         style.normal.textColor=C(InkColor);
-        while(style.fontSize>11&&style.CalcHeight(content,350)>355-offset)style.fontSize--;
-        GUI.Label(new Rect(50,214+offset,350,357-offset),content,style);
+        while(style.fontSize>11&&style.CalcHeight(content,350)>355)style.fontSize--;
+        GUI.Label(new Rect(50,214,350,357),content,style);
         void Btn(int i,string title,bool active=false){
             Rect r=PolicyControl(i);Chip(r.x,r.y,r.width,r.height,title,active);
         }

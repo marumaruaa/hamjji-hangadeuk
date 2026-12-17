@@ -1,7 +1,7 @@
 Privacy Policy
 햄찌가 한가득 · Pre-release draft · 2026-12-17
 # Who manages your data?
-Independent developer 조정훈 operates this game and handles privacy inquiries. This notice describes the current test version. The game is for a general audience and is not directed specifically at children.
+Maru Games operates this game and handles privacy inquiries. This notice describes the current test version. The game is for a general audience and is not directed specifically at children.
 # When you start the game
 No email registration is required. When online services are configured, the game attempts anonymous sign-in through Unity Authentication and syncs your profile at launch, even if you never open the rankings.
 This can involve a player ID, authentication data and connection information such as your IP address. An anonymous ID can still link play sessions.
@@ -27,6 +27,6 @@ The game currently has no timed purge of server records or support email. Retent
 Online records are associated with authenticated player IDs. Writes to protected profile storage go through the server. You or your legal representative may request access, correction, deletion, restriction or withdrawal of consent. We may ask for the minimum information needed to verify a request.
 If you believe a child’s data was handled inappropriately, please contact us. In South Korea, privacy complaints and mediation are available through 118 and 1833-6972 respectively.
 # Contact and updates
-Privacy contact: 조정훈
+Privacy contact: Maru Games
 whwjdgns1130@gmail.com
 Please include the game name and what you need. Changes and their effective date will be announced here and in the game.
