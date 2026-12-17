@@ -38,5 +38,7 @@ Unity Hub에서는 이 폴더를 로컬 프로젝트로 추가한 뒤 Assets/Ham
 - 첫 버전은 1.0.0, 빌드 1입니다. 최소 iOS 16.0, 세로 화면, IL2CPP를 사용합니다. 다음 업로드에서는 빌드 번호를 올립니다.
 - Unity의 **Ham → Check iOS Settings**에서 로컬 설정을 확인합니다. iOS 프로필로 전환한 뒤 **Ham → Export iOS Xcode Project**를 실행하면 `Build/iOS-빌드번호`에 Xcode 프로젝트를 생성합니다. 기존 파일이 있는 폴더에는 내보내지 않습니다.
 - iOS AdMob 앱 ID와 닉네임 변경 보상형 광고 ID를 연결했습니다. TestFlight 테스트 중에는 `HAM_LIVE_ADS`를 정의하지 않습니다. 실제 광고를 요청할 출시 빌드에서만 iOS Scripting Define Symbols에 `HAM_LIVE_ADS`를 추가합니다. 개발 빌드에서는 항상 테스트 광고를 사용합니다.
-- Apple 팀과 서명, 인앱결제 및 서버 검증, 개인정보 공개, TestFlight 실기기 검증은 별도 단계입니다. 씨앗 지갑은 에디터 전용입니다.
+- iOS 16 이상에서는 Xcode 내보내기 시 `HamSeeds.swift`를 UnityFramework에 추가합니다. App Store Connect의 소모성 상품 ID는 `com.hampocket.hamjjihangadeuk.seeds1000`입니다. 1회 구매 시 1,000씨앗을 지급하며 앱에는 스토어 가격을 표시합니다. 에디터는 별도의 가상 지갑을 사용합니다.
+- StoreKit 검증 후 거래 ID와 잔액을 기기 키체인에 함께 기록하고 거래를 완료합니다. 테스트와 운영 잔액은 분리됩니다. 기기 간 이전, 서버 대조 및 환불 후 회수는 구현되지 않았습니다.
+- 출시 전 Apple 계약과 상품 등록, 서명, 개인정보 공개를 확인합니다. 샌드박스에서 구매 성공·취소·승인 대기, 지급 도중 종료 후 재시작, 중복 지급 방지, 맵 및 닉네임 차감을 검증합니다.
 

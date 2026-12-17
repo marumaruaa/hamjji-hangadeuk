@@ -39,13 +39,14 @@ public partial class HamGame {
     uint SelectedColor=>SpaceMap?0xffcee9u:Ocean?0x83d5dcu:Camp?0x50578du:Garden?0xffb8d1u:0xffc174u;
     uint InkColor=>SpaceMap?0x332754u:Ocean?0x164260u:Camp?0xf3f3ffu:Garden?0x663449u:brown;
     uint AccentColor=>SpaceMap?0x6336a2u:Ocean?0x00676cu:Camp?0xffd581u:Garden?0xb23765u:0xb34339u;
-    uint ActionColor=>SpaceMap?0x6743bau:Ocean?0x05747fu:Camp?0xffd581u:Garden?0xbe416du:berry;
-    uint ActionInk=>Camp?0x302e55u:white;
+    const uint apricot=0xffb578,apricotShadow=0xcb8051,apricotInk=0x59331f;
+    uint ActionColor=>SpaceMap?0x6743bau:Ocean?0x05747fu:Camp?0xffd581u:Garden?0xbe416du:apricot;
+    uint ActionInk=>Camp?0x302e55u:CurrentMap==Theme.Home?apricotInk:white;
     uint OutlineColor=>SpaceMap?0x8973eau:Ocean?0x42b8beu:Camp?0x99ace5u:Garden?0xef90b1u:0xb37753u;
     static int Goal(Theme map)=>map==Theme.Space?10000:map==Theme.Ocean?4500:map==Theme.Camp?2000:map==Theme.Garden?500:0;
     bool MapUnlocked(Theme map){
         if(map==Theme.Upcoming)return false;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
         if(seedWallet.Owns(map))return true;
 #endif
         return best>=Goal(map);
@@ -56,8 +57,8 @@ public partial class HamGame {
     Texture2D gardenSky,gardenBowl,petal;
     string TMaps=>L("맵 선택","Choose map","マップ選択");
     void InitMaps(){
-#if UNITY_EDITOR
-        LoadTestSeeds();
+#if UNITY_EDITOR || UNITY_IOS
+        LoadSeeds();
 #endif
         int id=PlayerPrefs.GetInt("ham.map",PlayerPrefs.GetInt("ham.garden",0)==1?1:0);
         selectedMap=id>=0&&id<MapCount&&MapUnlocked((Theme)id)?(Theme)id:Theme.Home;
@@ -157,7 +158,7 @@ public partial class HamGame {
     Rect MapButton(int i)=>i<2?new Rect(i==0?59:331,460,60,54):new Rect(previewMap==Theme.Upcoming?143:i==2?55:231,593,164,57);
     int MapButtonCount=>previewMap==Theme.Upcoming?3:4;
     void MapInput(){
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
         if(Input.GetMouseButtonDown(0)&&SeedBalanceRect.Contains(pointer)){
             pressed=4;return;
         }
@@ -173,7 +174,7 @@ public partial class HamGame {
         if(Input.GetMouseButtonDown(0))pressed=hit;
         if(!Input.GetMouseButtonUp(0))return;
         int choice=pressed;pressed=-1;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
         if(choice==3&&hit==3&&!CanApplyMap&&SeedCost(previewMap)>0){OpenSeeds(true);return;}
 #endif
         if(choice<0||choice!=hit||choice==3&&!CanApplyMap)return;
@@ -192,11 +193,13 @@ public partial class HamGame {
     string MapName(Theme map)=>map==Theme.Space?L("은하수 놀이터","Galaxy Playground","銀河の遊び場"):map==Theme.Ocean?L("몽환적인 바닷속","Dreamy Ocean","夢の海底"):map==Theme.Camp?L("별빛 캠핑장","Starlight Camp","星空キャンプ"):map==Theme.Garden?L("벚꽃 정원","Cherry Garden","桜の庭"):L("햄찌네 집","Hamster Home","ハムのおうち");
     void DrawMaps(){
         DrawFriends();
-        uint accent=SpaceMap||Ocean?ActionColor:Camp?0x56559eu:Garden?0xce5079u:berry;
+        uint accent=SpaceMap||Ocean?ActionColor:Camp?0x56559eu:Garden?0xce5079u:apricotInk;
+        uint applyColor=CurrentMap==Theme.Home?apricot:accent;
+        uint applyInk=CurrentMap==Theme.Home?apricotInk:white;
         uint light=SpaceMap||Ocean?SoftColor:Camp?0xe1e2ffu:Garden?0xffdae6u:0xffdfaa;
         Box(32,404,386,275,0x814457,32,.25f);
         Box(32,398,386,275,SpaceMap||Ocean?PanelColor:white,32);
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
         DrawSeedBalance(accent,light);
 #else
         Label(50,408,350,42,TMaps,20,accent);
@@ -209,20 +212,20 @@ public partial class HamGame {
         for(int i=0;i<MapButtonCount;i++){
             var r=MapButton(i);
             bool disabled=i==3&&!CanApplyMap;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
             if(disabled&&SeedCost(previewMap)>0){
-                Box(r.x,r.y,r.width,r.height,accent,22);
+                Box(r.x,r.y,r.width,r.height,applyColor,22);
                 Pic(Bowl.Seed,r.x+23,r.y+28,12);
-                Label(r.x+40,r.y,116,r.height,SeedText(SeedCost(previewMap)),17,white);
+                Label(r.x+40,r.y,116,r.height,SeedText(SeedCost(previewMap)),17,applyInk);
                 continue;
             }
 #endif
             if(pressed==i&&!disabled)r.y+=3;
-            Box(r.x,r.y,r.width,r.height,disabled?0xe9ded9u:i==3?accent:light,22);
+            Box(r.x,r.y,r.width,r.height,disabled?0xe9ded9u:i==3?applyColor:light,22);
             string text=i==0?"<":i==1?">":i==2?TBack:disabled?TLocked:L("적용하기","Apply","決定");
-            Label(r.x,r.y,r.width,r.height,text,i<2?26:18,i==3&&!disabled?white:brown);
+            Label(r.x,r.y,r.width,r.height,text,i<2?26:18,i==3&&!disabled?applyInk:brown);
         }
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
         if(seedDialog)DrawSeedDialog();
 #endif
     }

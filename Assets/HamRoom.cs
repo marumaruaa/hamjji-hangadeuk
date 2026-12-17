@@ -288,7 +288,7 @@ public partial class HamGame {
             int id=room.focus.id;
             var info=HamInfo(id);
             Pic(id,59,742,31);
-            Label(98,705,324,36,info.name+"  ·  "+LevelText(id+1),19,AccentColor);
+            Label(98,705,324,36,info.name,19,AccentColor);
             Label(98,741,324,34,info.bio,15,InkColor);
         }
         GUI.matrix=layout;

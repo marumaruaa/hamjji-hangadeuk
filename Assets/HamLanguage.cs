@@ -41,6 +41,7 @@ public partial class HamGame {
     string TPlay=>L("시작하기","Play","スタート");
     string TSettings=>L("설정","Settings","設定");
     string TRanks=>L("랭킹","Rankings","ランキング");
+    string THamProfile=>L("햄찌 프로필","Hammy Profile","ハムのプロフィール");
     string TExit=>L("종료하기","Quit","終了");
     string TSwipe=>L("홈 화면으로 쓸어올려 종료해요","Swipe up to go home","上にスワイプしてホームへ");
     string TOK=>L("확인","OK","OK");
@@ -77,7 +78,7 @@ public partial class HamGame {
     string TMyHam=>L("내 햄찌","My hamster","マイハム");
     string TBoard=>L("햄찌 랭킹","Rankings","ランキング");
     string TSave=>L("저장","Save","保存");
-    string TProfile=>L("내 프로필","My profile","プロフィール");
+    string TRefreshRanks=>L("새로고침","Refresh","更新");
     string TName=>L("공개 닉네임","Public nickname","公開ニックネーム");
     string TRandom=>L("랜덤","Random","おまかせ");
     string THint=>L("한글 · 영어 · 일본어 · 숫자 2~10자","2–10 letters or numbers (KO, EN, JA)","韓国語・英語・日本語・数字で2〜10文字");

@@ -7,7 +7,7 @@ No email registration is required. When online services are configured, the game
 This can involve a player ID, authentication data and connection information such as your IP address. An anonymous ID can still link play sessions.
 # Data on your device
 To remember progress and preferences, the game saves your nickname, selected and unlocked hamsters, best score, map, language, volume, guide settings, whether you set a name and the week you used a rewarded rename. Authentication session data may also remain on your device.
-Seed top-ups are currently an editor simulation. This version does not charge you or collect payment card details directly.
+Seed top-ups are simulated in the editor. On iOS, Apple handles purchases. The game does not receive your card details. For purchase verification and duplicate prevention, transaction IDs, your balance and purchased maps are stored in this device’s Keychain. They do not automatically transfer to other devices and may remain after app deletion.
 # Online play and public rankings
 Unity Cloud Code and Cloud Save sync your profile and unlocks. To check scores, the game processes your player ID, run ID, start time, score and number of drops. After validation, scores and profile details go to Unity Leaderboards.
 Other players can see your nickname, hamster, score and rank on weekly and all-time boards. Older scores may retain the name and hamster used at the time. Keep your real name, phone number and other personal details out of your nickname.

@@ -1,0 +1,150 @@
+import Foundation
+import Security
+import StoreKit
+
+// Unity calls the C entry points from its iOS main thread.
+private struct Wallet: Codable {
+    var balance = 0
+    var owned = 0
+    var deliveries = Set<UInt64>()
+}
+
+@MainActor private final class SeedStore {
+    static let shared = SeedStore()
+    let sku = "com.hampocket.hamjjihangadeuk.seeds1000"
+    var product: Product?
+    var wallet = Wallet()
+    var environment: AppStore.Environment?
+    var status = "loading"
+    var busy = false
+    var started = false
+    var revision: Int32 = 0
+    func report(_ value: String) {
+        status = value
+        revision &+= 1
+    }
+    func key(_ env: AppStore.Environment) -> [String:Any] {
+        [kSecClass as String:kSecClassGenericPassword,
+         kSecAttrService as String:sku,
+         kSecAttrAccount as String:"wallet.v1." + env.rawValue]
+    }
+    func load(_ env: AppStore.Environment) throws {
+        var query = key(env)
+        query[kSecReturnData as String] = true
+        var item: CFTypeRef?
+        let result = SecItemCopyMatching(query as CFDictionary, &item)
+        if result == errSecSuccess, let data = item as? Data {
+            wallet = try JSONDecoder().decode(Wallet.self, from:data)
+        } else if result != errSecItemNotFound {
+            throw CocoaError(.fileReadUnknown)
+        }
+        environment = env
+        revision &+= 1
+    }
+    // The transaction ID and the credit must be committed together before finish().
+    func commit(_ next: Wallet) -> Bool {
+        guard let env = environment, let data = try? JSONEncoder().encode(next) else { return false }
+        let query = key(env)
+        let values = [kSecValueData as String:data]
+        var result = SecItemUpdate(query as CFDictionary, values as CFDictionary)
+        if result == errSecItemNotFound {
+            var insert = query
+            insert[kSecValueData as String] = data
+            insert[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            result = SecItemAdd(insert as CFDictionary,nil)
+        }
+        guard result == errSecSuccess else { return false }
+        wallet = next
+        revision &+= 1
+        return true
+    }
+    func deliver(_ result: VerificationResult<Transaction>) async {
+        guard case .verified(let tx) = result else { report("failed"); return }
+        guard tx.productID == sku, tx.productType == .consumable,
+              tx.environment == environment, tx.appBundleID == Bundle.main.bundleIdentifier else { return }
+        if tx.revocationDate != nil { await tx.finish(); return }
+        if !wallet.deliveries.contains(tx.id) {
+            var next = wallet
+            guard tx.purchasedQuantity > 0,
+                  tx.purchasedQuantity <= (Int(Int32.max) - next.balance) / 1000 else { report("failed"); return }
+            next.balance += 1000 * tx.purchasedQuantity
+            next.deliveries.insert(tx.id)
+            guard commit(next) else { report("failed"); return }
+        }
+        report("credited")
+        await tx.finish()
+    }
+    func start() {
+        if !started {
+            started = true
+            Task {
+                for await update in Transaction.updates { await deliver(update) }
+            }
+        }
+        guard !busy else { return }
+        busy = true
+        report("loading")
+        Task {
+            defer { busy = false; revision &+= 1 }
+            do {
+                if environment == nil {
+                    let app = try await AppTransaction.shared
+                    guard case .verified(let verified) = app else { report("failed"); return }
+                    try load(verified.environment)
+                }
+                for await result in Transaction.unfinished { await deliver(result) }
+                guard AppStore.canMakePayments else { product = nil; report("unavailable"); return }
+                let products = try await Product.products(for:[sku])
+                product = products.first { $0.id == sku && $0.type == .consumable }
+                if status == "loading" { report(product == nil ? "unavailable" : "ready") }
+            } catch { report("unavailable") }
+        }
+    }
+    func buy() {
+        guard !busy, let item = product, environment != nil, AppStore.canMakePayments else {
+            if !busy { report("unavailable") }
+            return
+        }
+        busy = true
+        report("buying")
+        Task {
+            defer { busy = false; revision &+= 1 }
+            do {
+                switch try await item.purchase() {
+                case .success(let result):
+                    await deliver(result)
+                    if status == "buying" { report("failed") }
+                case .pending: report("pending")
+                case .userCancelled: report("cancelled")
+                @unknown default: report("failed")
+                }
+            } catch { report("failed") }
+        }
+    }
+}
+
+@MainActor @_cdecl("HamSeedStart") public func hamSeedStart() { SeedStore.shared.start() }
+@MainActor @_cdecl("HamSeedBuy") public func hamSeedBuy() { SeedStore.shared.buy() }
+@MainActor @_cdecl("HamSeedRevision") public func hamSeedRevision() -> Int32 { SeedStore.shared.revision }
+@MainActor @_cdecl("HamSeedRead") public func hamSeedRead() -> UnsafeMutablePointer<CChar>? {
+    let store = SeedStore.shared
+    let values: [String:Any] = ["balance":store.wallet.balance, "owned":store.wallet.owned,
+        "status":store.status, "busy":store.busy, "price":store.product?.displayPrice ?? ""]
+    guard let data = try? JSONSerialization.data(withJSONObject:values) else { return nil }
+    return strdup(String(decoding:data,as:UTF8.self))
+}
+@_cdecl("HamSeedFree") public func hamSeedFree(_ ptr: UnsafeMutablePointer<CChar>?) { free(ptr) }
+@MainActor @_cdecl("HamSeedSpend") public func hamSeedSpend(_ map: Int32) -> Int32 {
+    let store = SeedStore.shared
+    guard (0...4).contains(map), store.environment != nil else { return 0 }
+    var next = store.wallet
+    let cost = max(1,Int(map)) * 500 // zero denotes a nickname change
+    guard next.balance >= cost else { return 0 }
+    if map > 0 {
+        let bit = 1 << Int(map)
+        guard next.owned & bit == 0 else { return 0 }
+        next.owned |= bit
+    }
+    next.balance -= cost
+    return store.commit(next) ? 1 : 0
+}

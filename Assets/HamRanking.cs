@@ -15,6 +15,7 @@ public partial class HamGame {
     void ToggleHamsterPreview(){
         if(renaming||choosingRename||privacyBusy)return;
         previewAllHamsters=!previewAllHamsters;
+        if(introId>=0&&!HasIntro(introId))introId=-1;
         if(!previewAllHamsters&&PreviewOnly)selected=profile.icon;
         if(room!=null){
             room=new RoomLife(VisibleMask,System.Environment.TickCount);
@@ -126,11 +127,15 @@ public partial class HamGame {
             Debug.LogWarning("랭킹 "+op+" "+e.GetType().Name);
         }
     }
-    async void ShowRanks(){
+    bool loadingRanks;
+    async void ShowRanks(bool refresh=false){
+        if(refresh&&loadingRanks)return;
+        int previousOffset=refresh?offset:0;
         int token=++request;
         ranks=true;offset=0;entries.Clear();mine=null;
         notice=TLoading;
-        if(!Linked){notice=TOffline;return;}
+        loadingRanks=Linked;
+        if(!loadingRanks){notice=TOffline;return;}
         string board=weekly?"ham_week":"ham_all";
         try{
             await queue;
@@ -139,6 +144,7 @@ public partial class HamGame {
                 new GetScoresOptions{Limit=100,IncludeMetadata=true})).Results;
             if(!this||token!=request)return;
             entries=list;notice=list.Count==0?TFirst:"";
+            offset=Mathf.Min(previousOffset,Mathf.Max(0,list.Count-1)/10*10);
             string uid=AuthenticationService.Instance.PlayerId;
             mine=list.Find(a=>a.PlayerId==uid);
             if(mine==null&&list.Count>=100){
@@ -146,8 +152,10 @@ public partial class HamGame {
                 if(token==request)mine=own.Find(a=>a.PlayerId==uid);
             }
         }catch(System.Exception e){
-            if(token==request)notice=TRetry;
+            if(token==request&&entries.Count==0)notice=TRetry;
             Debug.LogWarning("랭킹 조회 "+e.GetType().Name);
+        }finally{
+            if(token==request)loadingRanks=false;
         }
     }
     Rect Slot(int i)=>new Rect(42+i%4*94,276+i/4*96,84,86);
@@ -163,30 +171,179 @@ public partial class HamGame {
         Label(r.x+3,y+46,78,18,L("새 친구가","New friend","新しい友だち"),13,InkColor);
         Label(r.x+3,y+64,78,18,L("오고 있어요!","on the way!","もうすぐ！"),13,InkColor);
     }
+    int introId=-1;
+    float introStart,heartStart;
+    Bowl.Ball introPet;
+    const int IntroCount=Bowl.MaxLevel+1;
+    bool HasIntro(int id)=>id>=0&&id<IntroCount&&(VisibleMask&(1<<id))!=0;
+    Rect IntroClose=>new Rect(337,70,48,48);
+    Rect IntroPick=>new Rect(70,666,310,58);
+    Rect IntroArrow(int dir)=>new Rect(199+dir*135,182,52,52);
+    void OpenIntro(int id){
+        introId=id;
+        introStart=Time.unscaledTime;
+        heartStart=-10;
+        introPet=new Bowl.Ball(id,0,0);
+        Sound("Tap",.34f);
+    }
+    int NextIntro(int dir){
+        for(int n=1;n<IntroCount;n++){
+            int id=(introId+dir*n+IntroCount)%IntroCount;
+            if(HasIntro(id))return id;
+        }
+        return introId;
+    }
+    void IntroInput(){
+        if(Input.GetKeyDown(KeyCode.Escape)||!HasIntro(introId)){introId=-1;return;}
+        if(!Input.GetMouseButtonUp(0))return;
+        if(IntroClose.Contains(pointer)||IntroPick.Contains(pointer)){
+            if(IntroPick.Contains(pointer))selected=introId;
+            introId=-1;Sound("Tap",.34f);return;
+        }
+        if(new Rect(136,119,178,178).Contains(pointer)){
+            heartStart=Time.unscaledTime;Sound("Tap",.34f);return;
+        }
+        for(int dir=-1;dir<=1;dir+=2)
+            if(IntroArrow(dir).Contains(pointer)&&NextIntro(dir)!=introId)OpenIntro(NextIntro(dir));
+    }
+    (string tags,string summary,string likes,string dislikes,string quirk) IntroDetails(int id)=>id switch {
+        0=>(L("#순수한  #막내","#Innocent  #Youngest","#素直  #末っ子"),
+            L("세상 모든 게 신기한 마을의 막내예요.","Everything is new to this little one.","何もかもが新鮮な村の末っ子。"),
+            L("햇빛과 해바라기씨","Sunshine and sunflower seeds","日なたとひまわりの種"),
+            L("혼자 남겨지는 것","Being left alone","ひとりぼっち"),
+            L("신나면 새싹이 살랑살랑 흔들려요.","The sprout sways with joy.","うれしいと芽がゆらゆら。")),
+        1=>(L("#호기심쟁이  #소식통","#Curious  #Scout","#好奇心旺盛  #情報通"),
+            L("작은 소리도 놓치지 않는 소식통이에요.","Those ears catch every little sound.","小さな音も聞き逃さない情報通。"),
+            L("낯선 곳과 바스락거리는 소리","New places and rustling sounds","初めての場所とカサカサいう音"),
+            L("너무 조용한 방","A room that’s too quiet","静かすぎる部屋"),
+            L("씨앗 소리에 두 귀가 쫑긋해요.","Ears perk up at the sound of seeds.","種の音がすると耳がぴん！")),
+        2=>(L("#장난꾸러기  #축구왕","#Prankster  #Striker","#いたずらっ子  #ストライカー"),
+            L("술래를 정하기도 전에 달려 나가요.","Already running before we pick who’s it!","鬼を決める前に走り出しちゃうよ。"),
+            L("축구공과 숨바꼭질","Soccer and hide-and-seek","サッカーとかくれんぼ"),
+            L("가만히 기다리는 일","Waiting around","じっと待つこと"),
+            L("장난을 치기 전에 한쪽 눈을 찡긋!","A wink gives the prank away!","いたずらの前にウィンク！")),
+        3=>(L("#수줍은  #다정한","#Shy  #Sweet","#照れ屋  #優しい"),
+            L("먼저 인사하려고 밤새 연습했어요.","Practiced saying hello all night.","一晩中あいさつの練習をしたよ。"),
+            L("벚꽃잎과 다정한 칭찬","Cherry blossoms and kind words","桜の花びらとほめ言葉"),
+            L("모두가 한꺼번에 쳐다볼 때","Being in the spotlight","みんなの視線が集まること"),
+            L("쑥스러우면 볼이 홍시처럼 빨개져요.","Blushes pink when feeling shy.","照れるとほっぺが真っ赤に。")),
+        4=>(L("#먹보  #볼주머니","#Foodie  #SnackStash","#食いしん坊  #ほお袋"),
+            L("양쪽 볼에 간식 창고가 하나씩 있어요.","Each cheek has its own pantry.","左右のほっぺにおやつの倉庫があるよ。"),
+            L("해바라기씨와 식후 간식","Sunflower seeds and dessert","ひまわりの種と食後のおやつ"),
+            L("텅 빈 간식통","An empty snack jar","空っぽのおやつ缶"),
+            L("간식을 아껴 먹느라 볼이 오물오물!","Chews slowly to savor every bite.","大事にちょっとずつもぐもぐ！")),
+        5=>(L("#잠꾸러기  #느긋한","#Sleepy  #Easygoing","#ねぼすけ  #のんびり"),
+            L("눈을 뜨자마자 다음 낮잠 자리를 찾아요.","Wakes up to find a new nap spot.","起きたら次の寝床を探すよ。"),
+            L("폭신한 이불과 낮잠","Fluffy blankets and naps","ふかふかの布団とお昼寝"),
+            L("알람 소리와 기습 장난","Alarm clocks and surprise pranks","目覚まし時計といたずら"),
+            L("잠깐만 조용해도 눈이 스르르 감겨요.","A quiet moment and it’s nap time.","静かになるとすぐにすやすや。")),
+        6=>(L("#발명가  #허당","#Inventor  #Forgetful","#発明家  #うっかり屋"),
+            L("안경을 쓰고도 안경을 찾아요.","Looks for the glasses on that very nose.","かけたままメガネを探すよ。"),
+            L("별자리와 발명 노트","Star charts and sketchbooks","星座と発明ノート"),
+            L("안경에 묻은 먼지","Dust on the lenses","メガネのほこり"),
+            L("좋은 생각이 떠오르면 안경이 반짝!","A bright idea makes the lenses gleam!","ひらめくとメガネがキラリ！")),
+        7=>(L("#멋쟁이  #자신만만","#Stylish  #Confident","#おしゃれ  #自信満々"),
+            L("매일 아침 빨간 리본부터 묶어요.","Every morning starts with a red bow.","毎朝まず赤いリボンを結ぶよ。"),
+            L("꽃 장식과 사진 찍기","Flowers and photo shoots","花飾りと写真撮影"),
+            L("비뚤어진 리본","A crooked bow","曲がったリボン"),
+            L("착지할 때 리본이 한 번 더 폴짝!","The bow bounces after landing.","着地するとリボンもぴょん！")),
+        8=>(L("#폭신폭신  #포옹왕","#Fluffy  #HugExpert","#ふわふわ  #ハグ名人"),
+            L("친구들이 가장 좋아하는 베개예요.","Everyone’s favorite pillow.","みんなのお気に入りの枕だよ。"),
+            L("꼭 안아 주기와 구름 구경","Big hugs and cloud watching","ハグと雲を眺めること"),
+            L("친구들이 다투는 소리","Hearing friends argue","友だちのけんか"),
+            L("친구가 기대면 구름 털이 폭신해져요.","Cloudy fur cushions a resting friend.","寄りかかると雲の毛がふんわり。")),
+        9=>(L("#다정한  #수호천사","#Gentle  #Guardian","#優しい  #守り天使"),
+            L("잠든 친구 곁에서 부채질을 해 줘요.","Fans friends to sleep with tiny wings.","小さな羽で眠る友だちをあおぐよ。"),
+            L("별이 가득한 밤하늘","A sky full of stars","満天の星空"),
+            L("친구가 혼자 울고 있을 때","Seeing a friend cry alone","友だちがひとりで泣くこと"),
+            L("작은 날개를 파닥여 산들바람을 내요.","Tiny wings stir a gentle breeze.","羽をぱたぱた、そよ風を送るよ。")),
+        10=>(L("#듬직한  #마을대장","#BigHeart  #Leader","#頼れる  #村のリーダー"),
+            L("가장 큰 씨앗은 막내 몫으로 남겨요.","Saves the biggest seed for the littlest.","一番大きな種は末っ子に譲るよ。"),
+            L("친구들과 황금빛 씨앗","Friends and golden seeds","仲間と金色の種"),
+            L("왕관이 흘러내리는 순간","A crown slipping over the eyes","王冠がずり落ちること"),
+            L("어깨를 쫙 펴면 왕관이 반짝여요!","Stands tall and the crown sparkles!","胸を張ると王冠がキラキラ！")),
+        _=>throw new System.ArgumentOutOfRangeException(nameof(id))
+    };
+    void DrawIntro(){
+        var screen=FullScreenRect;
+        Box(screen.x,screen.y,screen.width,screen.height,0x23192f,0,.52f);
+        Box(45,54,360,696,OutlineColor,34);
+        Box(48,57,354,686,PanelColor,31);
+        Label(115,70,220,48,L("햄찌 소개","Meet a Hammy","ハムの紹介"),22,InkColor);
+        void Key(Rect r,string text,bool active=false)=>Chip(r.x,r.y,r.width,r.height,text,active);
+        Key(IntroClose,"X");
+        if(NextIntro(1)!=introId){Key(IntroArrow(-1),"<");Key(IntroArrow(1),">");}
+        var details=IntroDetails(introId);
+        float t=Time.unscaledTime-introStart,tap=Time.unscaledTime-heartStart;
+        float blink=t%3.6f;
+        var face=tap<.7f?Bowl.Ball.Face.Happy:blink<.12f&&t>.2f?Bowl.Ball.Face.Blink:Bowl.Ball.Face.Open;
+        float pulse=Mathf.Clamp01(1-Mathf.Abs(t%3-.65f)*2);
+        introPet.gesture=tap<.7f?Mathf.Sin(tap*Mathf.PI/.7f):pulse;
+        if(introId==4||introId==9){
+            float wave=Mathf.Sin(Mathf.PI*3*Mathf.Clamp01((tap<.7f?tap/.7f:t%3/1.26f)));
+            introPet.gesture=wave*wave;
+        }
+        if(introId==5&&tap>=1&&t%4>2){
+            face=Bowl.Ball.Face.Blink;
+            introPet.nap=t%4-2;
+        }else introPet.nap=0;
+        Box(138,121,174,174,CardColor,87);
+        Pic(introId,225,208,72,0,face,0,introPet);
+        if(tap<1){RoomHeart(286,159,1-tap);RoomHeart(161,176,1-tap);}
+        Label(73,295,304,42,HamInfo(introId).name,28,InkColor);
+        Label(72,337,306,29,details.tags,16,AccentColor);
+        Label(68,368,314,35,details.summary,16,InkColor);
+        void Fact(float y,string title,string value){
+            Box(69,y,312,73,CardColor,18);
+            Label(77,y+5,296,27,title,15,AccentColor);
+            Label(77,y+31,296,34,value,17,InkColor);
+        }
+        Fact(414,L("좋아하는 것","Loves","好きなもの"),details.likes);
+        Fact(495,L("싫어하는 것","Dislikes","苦手なもの"),details.dislikes);
+        Fact(576,L("특별한 행동","Little quirk","くせ"),details.quirk);
+        Key(IntroPick,L("대표 햄찌로 선택","Choose as my Hammy","この子を選ぶ"),true);
+    }
+    void OpenProfile(){
+        ranks=editing=true;
+        renameMessage="";
+        draft=profile.nick;
+        selected=profile.icon;
+    }
+    void CloseProfile()=>editing=ranks=false;
     void RankInput(){
+        if(introId>=0){IntroInput();return;}
         if(room!=null){RoomInput();return;}
         if(RenameInput())return;
-        if(Input.GetKeyDown(KeyCode.Escape)){if(editing)editing=false;else ranks=false;return;}
+        if(Input.GetKeyDown(KeyCode.Escape)){if(editing)CloseProfile();else ranks=false;return;}
         if(!Input.GetMouseButtonUp(0))return;
         bool Hit(int a,int b,int w,int h)=>new Rect(a,b,w,h).Contains(pointer);
         if(editing){
-            if(Hit(28,713,185,58)){editing=false;return;}
+#if UNITY_EDITOR || UNITY_IOS
+            if(ProfileTopUp.Contains(pointer)){OpenSeeds(false);return;}
+#endif
+            if(Hit(28,713,185,58)){CloseProfile();return;}
             if(Hit(266,29,145,52)){OpenRoom();return;}
             if(Hit(296,152,110,54))draft=RandomNick();
-            for(int i=0;i<11;i++)if(Slot(i).Contains(pointer)&&(VisibleMask&(1<<i))!=0)selected=i;
+            for(int i=0;i<IntroCount;i++)if(Slot(i).Contains(pointer)&&HasIntro(i)){
+                OpenIntro(i);
+                return;
+            }
             if(Hit(237,713,185,58)&&!PreviewOnly&&Valid(draft)){
                 if(NeedsRename)OpenRenameChoice();else SaveProfile(draft,selected);
             }
             return;
         }
         if(Hit(237,713,185,58)){ranks=false;return;}
-        if(Hit(28,713,185,58)){renameMessage="";draft=profile.nick;selected=profile.icon;editing=true;return;}
-        if(Hit(28,88,394,54)){weekly=pointer.x>225;ShowRanks();}
+        if(Hit(28,713,185,58)){ShowRanks(true);return;}
+        if(Hit(28,88,394,54)&&weekly!=(pointer.x>225)){weekly=pointer.x>225;ShowRanks();}
         if(Hit(32,553,90,48)&&offset>0)offset-=10;
         if(Hit(328,553,90,48)&&offset+10<entries.Count)offset+=10;
     }
     bool Valid(string s)=>names.Check(s)==NicknameFilter.Result.Allowed;
     void NameField(){
+#if UNITY_EDITOR || UNITY_IOS
+        if(seedDialog)return;
+#endif
         // Start with an empty style in the garden so high-DPI skins cannot overlay a dark field.
         var style=Garden||Ocean||SpaceMap?new GUIStyle():new GUIStyle(GUI.skin.textField);
         style.font=nameFont;style.fontSize=21;style.alignment=TextAnchor.MiddleCenter;
@@ -206,10 +363,11 @@ public partial class HamGame {
         Label(x,y,w,h,text,18,active?ActionInk:InkColor);
     }
     void DrawRanks(){
+        if(introId>=0){DrawIntro();return;}
         if(room!=null){DrawRoom();return;}
         if(CurrentMap!=Theme.Home)Box(11,13,428,774,OutlineColor,35);
         Box(14,16,422,768,PanelColor,32);
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
         if(seedDialog){DrawSeedDialog();return;}
 #endif
         if(choosingRename){DrawRenameChoice();return;}
@@ -226,12 +384,12 @@ public partial class HamGame {
             Box(266,29,145,52,roomButton,18);
             Label(266,29,145,52,RoomTitle,18,Camp?0x302e55u:InkColor);
         }else Label(0,29,450,49,TBoard,30,InkColor);
-        Chip(28,713,185,58,editing?TCancel:TProfile);
+        Chip(28,713,185,58,editing?TCancel:loadingRanks?L("불러오는 중","Loading…","読み込み中"):TRefreshRanks);
         if(!editing)Chip(237,713,185,58,TBack,true);
         if(editing){
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
             Label(43,96,175,38,TName,20,InkColor);
-            DrawProfileSeeds(221,92);
+            DrawProfileSeeds(221,92,true);
 #else
             Label(0,96,450,38,TName,20,InkColor);
 #endif
@@ -252,9 +410,10 @@ public partial class HamGame {
                 Rect r=Slot(i);bool open=(VisibleMask&(1<<i))!=0;
                 if(i==selected&&CurrentMap!=Theme.Home)Box(r.x-2,r.y-2,r.width+4,r.height+4,AccentColor,20);
                 Box(r.x,r.y,r.width,r.height,i==selected?SelectedColor:CardColor,18);
-                if(open)Pic(i,r.center.x,r.center.y-8,26);
-                Label(r.x,r.y+55,84,28,LevelText(i+1),14,InkColor);
-                if(!open)Label(r.x,r.y,84,56,TLocked,16,InkColor);
+                if(open){
+                    Pic(i,r.center.x,r.y+32,25);
+                    Label(r.x+3,r.y+57,r.width-6,26,HamInfo(i).name,14,InkColor);
+                }else Label(r.x,r.y,r.width,r.height,TLocked,16,InkColor);
             }
             DrawFriendTeaser(Slot(11));
             float gridBottom=Slot(Bowl.MaxLevel).yMax;
@@ -264,11 +423,11 @@ public partial class HamGame {
                 bottom-=30;
                 Label(32,bottom,386,30,RenameHint,15,InkColor);
             }
-            var info=HamInfo(selected);
             float mid=(gridBottom+bottom)*.5f;
-            Box(42,mid-33,366,66,CardColor,18);
-            Label(52,mid-32,346,32,info.name,21,AccentColor);
-            Label(52,mid,346,29,info.bio,15,InkColor);
+            int found=0;
+            for(int i=0;i<=Bowl.MaxLevel;i++)if((VisibleMask&(1<<i))!=0)found++;
+            Label(42,mid-29,366,29,L("햄찌 수집 현황","Hammy collection","ハムのコレクション")+"   "+found+" / "+(Bowl.MaxLevel+1),17,AccentColor);
+            for(int i=0;i<=Bowl.MaxLevel;i++)Box(62+i*30,mid+8,26,10,i<found?ActionColor:SoftColor,5);
             DrawPrivacy();
             return;
         }

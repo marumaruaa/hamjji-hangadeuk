@@ -35,7 +35,7 @@ public partial class HamGame {
     string AdUsed=>L("이번 주 광고 변경 완료","Weekly ad already used","今週の広告は利用済み");
     string OptionsHint {
         get{
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
             return AdAvailable?L("500씨앗 또는 주 1회 광고로 변경","500 seeds or one ad per week","500粒または週1回の広告で変更"):
                 L("이번 주 광고 사용 완료 · 500씨앗으로 변경 가능","Ad used · Rename for 500 seeds","今週の広告は利用済み・500粒で変更可能");
 #else
@@ -49,10 +49,10 @@ public partial class HamGame {
     void SaveProfile(string nick,int icon){
         if(!Valid(nick))return;
         if(nick!=profile.nick)PlayerPrefs.SetInt("ham.nameSet",1);
-        profile.nick=nick;profile.icon=icon;editing=false;
+        profile.nick=nick;profile.icon=icon;
         PlayerPrefs.SetInt("ham.dirty",1);SaveLocal();
         if(Linked)queue=Send(queue,"save","");
-        ShowRanks();
+        CloseProfile();
     }
     bool PendingValid=>editing&&ranks&&!PreviewOnly&&NeedsRename&&draft==pendingName&&selected==pendingIcon&&Valid(pendingName);
     void OpenRenameChoice(){
@@ -66,16 +66,16 @@ public partial class HamGame {
         Label(30,61,390,45,L("닉네임 변경","Change nickname","名前の変更"),26,InkColor);
         Pic(pendingIcon,225,178,53);
         Label(30,240,390,42,pendingName,24,AccentColor);
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
         DrawProfileSeeds(132,295);
 #endif
         Label(32,362,386,42,OptionsHint,17,InkColor);
         void Option(Rect rect,string title,bool active)=>Chip(rect.x,rect.y,rect.width,rect.height,title,active);
         Option(RenameAdButton,AdAvailable?WatchLabel:AdUsed,AdAvailable);
         Label(32,486,386,36,WeeklyReset,15,InkColor);
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
         bool enough=seedWallet.balance>=RenamePrice;
-        Option(RenameSeedButton,enough?L("500씨앗 쓰고 변경","Spend 500 seeds","500粒で変更"):L("씨앗 부족 · 가상 충전","Not enough · Test top-up","種が不足・仮チャージ"),true);
+        Option(RenameSeedButton,enough?L("500씨앗 쓰고 변경","Spend 500 seeds","500粒で変更"):L("씨앗 부족 · 충전하기","Get more seeds","種をチャージ"),true);
         Label(30,601,390,38,enough?L("변경 후 ","After change: ","変更後 ")+SeedText(seedWallet.balance-RenamePrice):
             L("더 필요한 씨앗 ","Still needed: ","不足 ")+SeedText(RenamePrice-seedWallet.balance),16,InkColor);
 #endif
@@ -83,7 +83,7 @@ public partial class HamGame {
     }
     void ChoiceInput(bool click,bool escape){
         int hit=RenameBack.Contains(pointer)?0:RenameAdButton.Contains(pointer)&&AdAvailable?1:-1;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
         if(RenameSeedButton.Contains(pointer))hit=2;
 #endif
         if(Input.GetMouseButtonDown(0))pressed=hit;
@@ -93,10 +93,9 @@ public partial class HamGame {
         if(choice<0||choice!=hit)return;
         choosingRename=false;
         if(choice==1){StartRename();return;}
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_IOS
         if(choice==2){
-            if(!seedWallet.SpendRename()){choosingRename=true;OpenSeeds(false);return;}
-            PlayerPrefs.SetString(TestSeedKey,JsonUtility.ToJson(seedWallet));
+            if(!SpendRenameSeeds()){choosingRename=true;OpenSeeds(false);return;}
             SaveProfile(pendingName,pendingIcon);
         }
 #endif

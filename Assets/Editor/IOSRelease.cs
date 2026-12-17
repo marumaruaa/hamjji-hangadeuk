@@ -7,6 +7,25 @@ using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 public static class IOSRelease {
+#if UNITY_IOS
+    [UnityEditor.Callbacks.PostProcessBuild(50)]
+    public static void AddSeedStore(BuildTarget target,string path){
+        if(target!=BuildTarget.iOS)return;
+        const string swift="HamSeeds.swift";
+        File.Copy("Assets/Editor/HamSeeds.swift.txt",Path.Combine(path,swift),true);
+        var file=UnityEditor.iOS.Xcode.PBXProject.GetPBXProjectPath(path);
+        var project=new UnityEditor.iOS.Xcode.PBXProject();
+        project.ReadFromFile(file);
+        var framework=project.GetUnityFrameworkTargetGuid();
+        if(string.IsNullOrEmpty(project.FindFileGuidByProjectPath(swift)))
+            project.AddFileToBuild(framework,project.AddFile(swift,swift,UnityEditor.iOS.Xcode.PBXSourceTree.Source));
+        project.AddFrameworkToProject(framework,"StoreKit.framework",false);
+        project.AddFrameworkToProject(framework,"Security.framework",false);
+        project.SetBuildProperty(framework,"SWIFT_VERSION","5.0");
+        project.SetBuildProperty(project.GetUnityMainTargetGuid(),"ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES","YES");
+        project.WriteToFile(file);
+    }
+#endif
     [MenuItem("Ham/Check iOS Settings")]
     public static void Check(){
         var ios=NamedBuildTarget.iOS;
