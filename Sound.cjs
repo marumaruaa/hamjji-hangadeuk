@@ -127,10 +127,43 @@ function camp(){
  })
  render('Camp',.58)
 }
+// Moonlit reef: suspended chords, glassy echoes and a rising bubble tone.
+function ocean(){
+ const beat=60/76
+ const chords=[[38,53,57,60,64],[36,52,55,59,62],[34,50,53,57,60],[33,48,52,55,60],
+  [31,50,53,57,62],[34,48,53,57,62],[36,52,55,60,62],[33,49,52,55,59]]
+ const theme=[[76,81,79],[76,74,0],[72,77,81],[79,76,0],[74,69,72],[77,76,72],[74,79,83],[81,76,73],
+  [74,81,84],[83,79,76],[77,81,86],[84,79,0],[81,77,74],[72,74,77],[79,76,74],[73,69,0]]
+ start(beat*64)
+ theme.forEach((notes,bar)=>{
+   const at=bar*4*beat,c=chords[bar%8]
+   key(at,c[0],beat*3,.25,'bass')
+   c.slice(1).forEach((n,i)=>{
+     const f=tau*hz(n)
+     voice(at+i*.05,beat*5,.048,t=>Math.sin(Math.PI*t/(beat*5))**2*
+       (Math.sin(f*t)+.52*Math.sin(f*t*1.003)),.18)
+     key(at+(i+.5)*beat,n+12,1.35,.082,'wood')
+   })
+   notes.forEach((n,i)=>{
+     if(!n)return
+     const time=at+[0,1.5,2.5][i]*beat
+     key(time,n,2,.175)
+     key(time+.012,n+12,1.35,.034,'bell')
+     key(time+.75*beat,n,1.7,.046,'bell')
+   })
+   if(bar%2===1)for(let k=0;k<3;k++){
+     const f=hz(c[k+1]+24)
+     voice(at+beat*3.2+k*.14,.32,.041,t=>Math.sin(tau*f*t*(1+.8*t))*Math.exp(-13*t),.025)
+   }
+ })
+ render('Ocean',.62)
+}
+if(process.argv.includes('--ocean')){ocean();process.exit(0)}
 if(process.argv.includes('--camp')){camp();process.exit(0)}
 garden()
 if(process.argv.includes('--garden'))process.exit(0)
 camp()
+ocean()
 const menu=music(false),game=music(true)
 function cue(name,len,fn){start(len);fn();render(name,.66)}
 function slide(at,f,g,d,a=1){voice(at,d,a,t=>Math.sin(tau*t*(f+(g-f)*t/(2*d)))*Math.exp(-2.4*t/d))}

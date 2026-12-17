@@ -70,6 +70,7 @@ public sealed class RoomLife {
         public int id=>body.level;
         public float x,y,tx,ty,wait,heart,smile,phase,walking,travel;
         public bool favorite;
+        internal bool introduced;
         public Facing facing;
         public float stride;
         public int frame=>((int)stride)&3;
@@ -204,7 +205,9 @@ public sealed class RoomLife {
         }
         if(hit==null)return false;
         Line reply=hit.body.nap>0?Line.Awake:hit==focus&&speaker==hit?Line.Again:
+            !hit.introduced?Line.Personal:
             chatter.Next(3)==0?Line.Hello:chatter.Next(2)==0?Line.Tickles:Line.Personal;
+        if(reply==Line.Personal)hit.introduced=true;
         focus=hit;hit.Delight();Say(hit,reply);return true;
     }
 }

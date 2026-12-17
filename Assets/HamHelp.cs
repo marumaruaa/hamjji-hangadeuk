@@ -1,0 +1,109 @@
+using UnityEngine;
+
+public partial class HamGame {
+    int helpTab;
+    Rect HelpButton=>new Rect(198,694,54,54);
+    Rect HelpControl(int i)=>i==3?new Rect(86,691,278,57):new Rect(30+i*132,125,126,52);
+    void DrawHelpButton(){
+        var r=HelpButton;
+        Box(r.x,r.y+4,54,54,OutlineColor,27);
+        if(pressed==5&&r.Contains(pointer))r.y+=3;
+        Box(r.x,r.y,54,54,PanelColor,27);
+        Label(r.x,r.y,54,54,"?",29,AccentColor);
+    }
+    void HelpInput(){
+        if(Input.GetKeyDown(KeyCode.Escape)){pressed=-1;page=Page.Home;return;}
+        int hit=-1;
+        for(int i=0;i<4;i++)if(HelpControl(i).Contains(pointer))hit=i;
+        if(Input.GetMouseButtonDown(0))pressed=hit;
+        if(!Input.GetMouseButtonUp(0))return;
+        int choice=pressed;pressed=-1;
+        if(choice<0||choice!=hit)return;
+        Sound("Tap",.34f);
+        if(choice==3){page=Page.Home;return;}
+        helpTab=choice;
+        if(helpTab==2)LoadRoomArt();
+    }
+    void DrawHelp(){
+        Box(14,39,422,728,OutlineColor,34);
+        Box(17,42,416,722,PanelColor,31);
+        Label(40,54,370,57,L("햄찌 도움말","Hamster Guide","ハムちゃんガイド"),28,InkColor);
+        for(int i=0;i<4;i++){
+            var r=HelpControl(i);
+            string caption=i==0?L("게임 방법","How to play","遊び方"):
+                i==1?L("맵 해금","Maps","マップ解放"):i==2?RoomTitle:TBack;
+            Chip(r.x,r.y,r.width,r.height,caption,i==helpTab||i==3);
+        }
+        if(helpTab==0)PlayGuide();
+        else if(helpTab==1)MapGuide();
+        else RoomGuide();
+    }
+    void GuideRow(int y,string title,string line1,string line2){
+        Box(31,y,388,107,CardColor,19);
+        Label(143,y+8,265,33,title,19,AccentColor);
+        Label(143,y+43,265,26,line1,15,InkColor);
+        Label(143,y+69,265,26,line2,15,InkColor);
+    }
+    void PlayGuide(){
+        GuideRow(195,L("원하는 곳에 톡!","Aim and drop","ねらって落とそう"),
+            L("손가락을 좌우로 움직이고","Drag left or right.","指を左右に動かして"),
+            L("손을 떼면 햄찌가 떨어져요.","Lift to drop your hamster.","指を離すと落ちるよ。"));
+        Pic(0,86,235,23);
+        for(int i=0;i<3;i++)Box(84,264+i*9,4,5,AccentColor,2);
+        GuideRow(314,L("같은 단계끼리 합체","Match the same level","同じレベルで合体"),
+            L("같은 햄찌 둘이 만나면","When two match, they grow","同じハムちゃんが出会うと"),
+            L("한 단계 커지고 점수를 얻어요.","one level and earn points.","１段階成長して得点！"));
+        Pic(0,61,347,17);Pic(0,111,347,17);
+        Label(76,332,20,30,"+",16,InkColor);Pic(1,86,390,23);
+        GuideRow(433,L("해바라기씨는 간식!","Sunflower snack","ひまわりの種"),
+            L("가끔 나오는 씨앗을 먹으면","A rare seed helps a hamster","たまに出る種を食べると"),
+            L("혼자서도 한 단계 커져요.","grow without a match.","ひとりでも１段階成長！"));
+        Pic(Bowl.Seed,58,470,14);Pic(4,98,496,30,0,Bowl.Ball.Face.Happy);
+        GuideRow(552,L("점선을 조심해요","Watch the line","点線に注意"),
+            L("점선 위로 쌓인 채 빨간 막대가","If the pile stays above the line","点線を越えたまま赤いゲージが"),
+            L("가득 차면 게임이 끝나요.","until the bar fills, game over!","いっぱいになるとゲーム終了。"));
+        Pic(3,85,592,20);Pic(0,64,628,17);Pic(1,107,624,20);
+        for(int j=0;j<6;j++)Box(42+j*16,585,10,4,berry,2);
+    }
+    void MapGuide(){
+        Label(36,194,378,36,L("한 판의 최고 기록으로 열려요","Unlock with your best single game","１回の最高スコアで解放"),20,InkColor);
+        Label(40,232,370,32,TBest+"   "+ScoreText(best.ToString("N0")),17,AccentColor);
+        for(int i=0;i<MapCount;i++){
+            Theme map=(Theme)i;
+            int goal=Goal(map),y=269+84*i;
+            Box(31,y,388,78,CardColor,18);
+            bool hidden=HiddenMap(map);
+            if(hidden){
+                Box(44,y+8,88,62,SoftColor,15);
+                Label(44,y+8,88,62,"?",28,InkColor);
+            }else if(i==0)Pic(0,88,y+39,30);
+            else GUI.DrawTextureWithTexCoords(new Rect(44,y+8,88,62),map==Theme.Ocean?oceanSky:map==Theme.Garden?gardenSky:campSky,new Rect(0,.11f,.69f,.274f));
+            Label(142,y+2,264,32,hidden?"???":MapName(map),19,InkColor);
+            string status=goal==0?L("기본 제공","Available from the start","最初から遊べます"):
+                ScoreText(goal.ToString("N0"))+" · "+(best>=goal?L("해금 완료","Unlocked","解放済み"):TLocked);
+            Label(142,y+32,264,26,status,15,AccentColor);
+            if(goal>0){
+                Box(164,y+63,220,6,SoftColor,3);
+                if(best>0)Box(164,y+63,220*Mathf.Clamp01((float)best/goal),6,ActionColor,3);
+            }
+        }
+        Label(35,609,380,28,L("시작 메뉴의 ‘맵 선택’에서 미리 보고","Preview maps in Choose map on the menu.","メニューの「マップ選択」で確認して"),16,InkColor);
+        Label(35,637,380,28,L("‘적용하기’를 누르면 배경과 음악이 바뀌어요.","Tap Apply to change the scenery and music.","「決定」で背景と音楽が変わるよ。"),16,InkColor);
+    }
+    void RoomGuide(){
+        Label(36,192,378,42,TRanks+"  >  "+TProfile+"  >  "+RoomTitle,17,AccentColor);
+        GUI.DrawTextureWithTexCoords(new Rect(40,244,370,165),roomArt,new Rect(0,.42f,1,.335f));
+        Pic(5,101,358,31,0,Bowl.Ball.Face.Blink);
+        Pic(0,217,365,29,0,Bowl.Ball.Face.Happy);Pic(1,309,356,35);
+        Box(167,269,100,44,PanelColor,20);
+        Label(167,269,100,44,L("찍찍!","Squeak!","ちゅっ！"),17,InkColor);
+        GuideRow(433,L("새 친구가 이사 와요","Meet new friends","仲間が増えるよ"),
+            L("게임에서 처음 만든 햄찌가","Each new hamster you make","ゲームで初めて作った子が"),
+            L("한 마리씩 방에 들어와요.","moves into your room.","お部屋にやってくるよ。"));
+        Pic(2,86,487,36);
+        GuideRow(552,L("햄찌를 톡 눌러 봐요","Tap to say hello","タップでごあいさつ"),
+            L("이름과 성격을 알아보고","See their names and traits.","名前や性格をチェック！"),
+            L("말풍선으로 인사도 받아요.","Watch for speech bubbles!","吹き出しにも注目してね。"));
+        Pic(3,86,613,32);RoomHeart(111,592,.7f);
+    }
+}

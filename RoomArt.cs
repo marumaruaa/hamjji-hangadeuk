@@ -243,15 +243,262 @@ class RoomArt {
             b.Save("Assets/Resources/CampBowl.png",ImageFormat.Png);
         }
     }
-    static void Main(string[] args){
-        if(args.Length>0&&args[0]=="camp"){CampArt();return;}
-        bool spring=args.Length>0&&args[0]=="garden";
-        if(spring)Garden();
+    static void Coral(int x,int y,float scale,string c,string hi){
+        var state=g.Save();g.TranslateTransform(x,y);g.ScaleTransform(scale,scale);
+        foreach(int d in new[]{-1,1}){
+            int h=d==1?22:42;
+            Line(0,-h,d*26,-h-19,c,13);Line(d*26,-h-19,d*26,-h-51,c,12);
+            Line(d*26,-h-26,d*42,-h-34,c,10);Line(d*42,-h-34,d*42,-h-45,c,10);
+            Line(d*26-2,-h-49,d*26-2,-h-38,hi,4);
+            E(d*42,-h-45,3,3,hi);
+        }
+        Line(0,0,0,-79,c,16);Line(0,-77,12,-92,c,13);Line(12,-92,12,-108,c,12);
+        Line(0,-71,-11,-86,c,11);Line(-11,-86,-11,-113,c,10);
+        Line(-3,-16,-3,-67,hi,4);Line(-12,-110,-12,-98,hi,3);
+        g.Restore(state);
+    }
+    static void Shell(int x,int y,float size){
+        var state=g.Save();g.TranslateTransform(x,y);g.ScaleTransform(size,size);
+        E(0,6,50,12,"609da9");
+        for(int i=-3;i<=3;i++){
+            var a=g.Save();g.RotateTransform(i*20);
+            E(0,-27,14,31,"ef98ae");E(0,-28,11,27,"ffccc6");E(0,-29,5,23,"ffe5d1");g.Restore(a);
+        }
+        E(0,-4,41,13,"cc759c");E(0,-1,39,10,"ffc4b7");
+        Glow(0,-19,35,"fff3ba",220);E(0,-19,16,16,"d4e3ff");E(-2,-22,13,12,"fff6ee");E(-6,-26,5,5,"ffffff");
+        g.Restore(state);
+    }
+    static void Reef(bool room){
+        int h=room?600:800,shore=room?210:693;
+        var rng=new Random(4500);
+        using(var b=new Bitmap(900,h*2))
+        using(g=Graphics.FromImage(b)){
+            g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(2,2);
+            using(var water=new LinearGradientBrush(new Point(0,0),new Point(0,h),C("5ae8d5"),C("20235f"))){
+                water.InterpolationColors=new ColorBlend{Positions=new[]{0f,.22f,.6f,1f},Colors=new[]{C("92f9df"),C("27b9c4"),C("166694"),C("28295c")}};
+                g.FillRectangle(water,0,0,450,h);
+            }
+            Glow(161,0,260,"e2ffff",155);
+            using(var shaft=new LinearGradientBrush(new Point(0,0),new Point(0,shore),Color.FromArgb(74,235,255,244),Color.Transparent))
+                for(int i=0;i<12;i++){
+                    int x=rng.Next(-20,490);
+                    g.FillPolygon(shaft,new[]{new Point(x,0),new Point(x+rng.Next(6,33),0),new Point(x-92,shore),new Point(x-178,shore)});
+                }
+            using(var pen=new Pen(Color.FromArgb(110,239,255,243),2))
+                for(int j=0;j<55;j++)g.DrawEllipse(pen,rng.Next(-100,450),rng.Next(-10,40),rng.Next(33,168),rng.Next(5,15));
+            for(int i=0;i<155;i++){
+                int x=rng.Next(450),y=rng.Next(shore);
+                Glow(x,y,rng.Next(2,8),"adfff6",rng.Next(65,180));
+                if(i%11==0)Star(x,y,3,"d6fffc");
+            }
+            for(int i=0;i<16;i++){
+                int x=i*30;
+                E(x,shore+20,54,50+Math.Abs(x-225)/3,room?"258ca4":"204675");
+                E(x,shore+14,35,18+Math.Abs(x-225)/4,room?"346d94":"303768");
+            }
+            using(var sand=new LinearGradientBrush(new Point(0,shore-35),new Point(0,h),C("a4e9da"),C("8187c3")))
+                g.FillEllipse(sand,-435,shore-34,1320,2*(h-shore+64));
+            for(int i=0;i<100;i++)E(rng.Next(450),rng.Next(shore+5,h),rng.Next(2,6),1.4f,"c0f3e6");
+            foreach(int d in new[]{-1,1}){
+                var state=g.Save();if(d==1){g.TranslateTransform(450,0);g.ScaleTransform(-1,1);}
+                for(int i=0;i<6;i++){
+                    int y=shore-13;
+                    using(var p=new Pen(C(i%2==0?"38cbb6":"209f9c"),11){StartCap=LineCap.Round})
+                        g.DrawBezier(p,14+i*11,y-rng.Next(75,room?147:210),i*11-33,y-87,i*14+47,y-67,i*10,y);
+                }
+                Coral(68,shore-12,.65f,"ab85df","ecc7ff");
+                Coral(29,shore-15,room?1.04f:1.37f,"f5829b","ffd7b9");
+                for(int i=0;i<6;i++){
+                    E(i*16,shore-10,21,16,"4d548d");E(i*16,shore-17,18,10,"777ac1");
+                }
+                Shell(76,shore-7,.78f);g.Restore(state);
+            }
+            if(room){
+                E(225,410,202,135,"6688b6");E(225,406,200,132,"f8ead5");
+                E(225,406,189,122,"62c6cb");E(225,406,171,106,"9ce3de");
+                for(int j=0;j<22;j++)E(225+180*(float)Math.Cos(j*Math.PI/11),406+114*(float)Math.Sin(j*Math.PI/11),4,4,"fff4db");
+                Shell(228,180,1.38f);
+                E(381,242,32,13,"e98aa1");E(381,238,32,10,"ffdcc4");
+                for(int i=0;i<6;i++)E(360+i*8,236-i%2*4,4,6,"73483d");
+            }
+            for(int i=0;i<8;i++)Coral(i*62,h+34+i%3*7,.55f,i%2==0?"6584bf":"6471af","94bae0");
+            b.Save("Assets/Resources/"+(room?"OceanRoom":"Ocean")+".png",ImageFormat.Png);
+            using(var thumb=new Bitmap(b,450,h))thumb.Save("Library/"+(room?"OceanRoom":"Ocean")+".png",ImageFormat.Png);
+        }
+    }
+    static void OceanArt(){
+        Reef(false);Reef(true);
+        using(var b=new Bitmap(804,1110))
+        using(g=Graphics.FromImage(b)){
+            g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(2,2);
+            using(var clip=new GraphicsPath()){
+                clip.AddArc(0,0,44,44,180,90);clip.AddArc(358,0,44,44,270,90);
+                clip.AddArc(358,511,44,44,0,90);clip.AddArc(0,511,44,44,90,90);
+                clip.CloseFigure();g.SetClip(clip);
+            }
+            using(var water=new LinearGradientBrush(new Point(0,0),new Point(0,555),C("e2fff6"),C("9de1e8")))g.FillRectangle(water,0,0,402,555);
+            for(int i=0;i<12;i++)Coral(8+i*36,570,.27f+i%3*.09f,i%2==0?"72c7d3":"82d2cb","a5eee0");
+            for(int i=0;i<11;i++)E(i*40,565,32,22,"d5eeea");
+            b.Save("Assets/Resources/OceanBowl.png",ImageFormat.Png);
+        }
+        using(var b=new Bitmap(256,256))
+        using(g=Graphics.FromImage(b)){
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            using(var pen=new Pen(C("bcf7ed"),9))g.DrawEllipse(pen,15,15,226,226);
+            using(var pen=new Pen(Color.White,15){StartCap=LineCap.Round,EndCap=LineCap.Round})g.DrawArc(pen,34,34,188,188,202,48);
+            E(194,183,11,11,"ffffff");b.Save("Assets/Resources/OceanBubble.png",ImageFormat.Png);
+        }
+        using(var b=new Bitmap(256,256))
+        using(g=Graphics.FromImage(b)){
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            Glow(128,116,128,"ffc1ff",170);
+            for(int i=-2;i<=2;i++){
+                int x=128+i*28;
+                using(var p=new Pen(C(i%2==0?"ffd2fc":"dbadff"),10){EndCap=LineCap.Round})
+                    g.DrawBezier(p,x,119,x-45,171,x+46,183,x,235-i*i*13);
+            }
+            E(128,102,92,74,"bd8ee5");E(128,95,91,72,"f7b7eb");
+            for(int i=0;i<5;i++)E(56+i*36,133,21,24,"ffdaf9");
+            E(89,62,21,12,"fff3ff");E(120,48,7,6,"fff3ff");
+            foreach(int x in new[]{101,155}){E(x,105,7,10,"604582");E(x-1,101,3,3,"ffffff");}
+            E(128,114,6,4,"995d9f");b.Save("Assets/Resources/OceanJelly.png",ImageFormat.Png);
+        }
+        using(var b=new Bitmap(192,112))
+        using(g=Graphics.FromImage(b)){
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            Poly("ff9b58",4,21,68,56,4,97);E(103,35,34,31,"ff9b58");E(111,60,74,45,"ffbd57");
+            E(91,60,13,43,"fff6d9");E(59,60,7,30,"fff6d9");E(119,75,19,11,"f98b57");
+            E(150,50,10,13,"3c3764");E(152,46,4,4,"ffffff");E(154,71,10,5,"f68370");
+            b.Save("Assets/Resources/OceanFish.png",ImageFormat.Png);
+        }
+    }
+    static void BlossomCloud(Random rng,int x,int y,int r){
+        for(int i=0;i<8;i++){
+            double angle=i*Math.PI/4;
+            int a=x+(int)(r*.63*Math.Cos(angle)),b=y+(int)(r*.45*Math.Sin(angle));
+            E(a,b+4,r*.54f,r*.46f,"df7999");
+        }
+        for(int i=0;i<8;i++){
+            double angle=i*Math.PI/4;
+            int a=x+(int)(r*.63*Math.Cos(angle)),b=y+(int)(r*.45*Math.Sin(angle));
+            E(a,b,r*.54f,r*.46f,i<4?"f999b6":"ffc5d3");
+        }
+        E(x,y-4,r*.8f,r*.58f,"ffb1ca");
+        for(int i=0;i<18;i++){
+            int a=x+rng.Next(-r,r),b=y+rng.Next(-r/2,r/2);
+            Sakura(a,b,rng.Next(4,12),i%3==0?"fff4ee":"ffd6df");
+        }
+    }
+    static void Picnic(){
+        var rng=new Random(317);
         using(var b=new Bitmap(1350,1800))
         using(g=Graphics.FromImage(b)){
             g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(3,3);
-            g.Clear(C(spring?"fff0ee":"ffebc8"));
-            for(int i=0;i<450;i+=30)R(i,0,14,200,1,spring?"ffd1df":"ffe0b0");
+            using(var sky=new LinearGradientBrush(new Point(0,0),new Point(0,137),C("a1e4ee"),C("fffae1")))
+                g.FillRectangle(sky,0,0,450,160);
+            E(266,54,23,23,"fff6c1");E(229,64,40,6,milk);E(218,58,15,10,milk);
+            E(93,146,208,72,"b8d9bd");E(382,149,166,84,"9fcdc0");
+            for(int i=0;i<20;i++)E(i*25,126,24,rng.Next(18,36),i%2==0?"a0ce91":"8bc391");
+            using(var water=new LinearGradientBrush(new Point(0,124),new Point(0,212),C("71c6ce"),C("cbf4e0")))
+                g.FillRectangle(water,0,124,450,97);
+            for(int i=0;i<60;i++){
+                int x=rng.Next(450),y=rng.Next(132,201);
+                Line(x,y,x+rng.Next(6,22),y,"dffff0",2);
+            }
+            // Lacquered arch bridge on the far shore.
+            for(int i=0;i<2;i++){
+                using(var pen=new Pen(C(i==0?"984848":"e4675c"),i==0?12:7))
+                    g.DrawBezier(pen,131,145-i*20,187,106-i*20,263,106-i*20,319,145-i*20);
+                for(int j=-3;j<=3;j++){
+                    int x=225+28*j,y=113+3*j*j;
+                    Line(x,y,x,y-23,"b65249",6);E(x,y-24,4,4,"ffd77a",1);
+                }
+            }
+            for(int i=0;i<2;i++){
+                int x=194+36*i,y=168-10*i;
+                E(x,y+4,18,3,"69bec1");E(x,y,12,6,milk);E(x+7,y-7,7,7,milk);
+                E(x+14,y-5,4,2,"f6a444");E(x+9,y-8,1.5f,1.5f,wood);
+                E(x-2,y,6,3,"ffe0b9");
+            }
+            using(var grass=new LinearGradientBrush(new Point(0,178),new Point(0,600),C("d9eda6"),C("98d69c")))
+                g.FillEllipse(grass,-576,184,1602,1050);
+            for(int i=0;i<235;i++){
+                int x=rng.Next(450),y=rng.Next(204,600);
+                E(x,y,rng.Next(2,6),2,i%3==0?"fbd2dc":"e7f6b7");
+            }
+            foreach(int side in new[]{0,1}){
+                var state=g.Save();
+                if(side==1){g.TranslateTransform(450,0);g.ScaleTransform(-1,1);}
+                E(37,209,80,18,"99c683");
+                foreach(int w in new[]{58,50}){
+                    string c=w==58?"8c5148":"bc7860";
+                    Line(18,194,45,114,c,w);Line(45,114,14,44,c,w);
+                    Line(43,120,107,56,c,w*.48f);Line(105,56,151,36,c,w*.33f);
+                }
+                Line(31,162,43,125,"e29c75",7);
+                for(int i=0;i<8;i++)E(i*14,193+rng.Next(14),17,15,i%2==1?"83bb7b":"96cd7d");
+                for(int i=0;i<12;i++)Flower(rng.Next(100),rng.Next(183,212),4,i%2==0?milk:"ffadc4");
+                BlossomCloud(rng,14,79,52);BlossomCloud(rng,92,47,47);
+                BlossomCloud(rng,156,3,43);BlossomCloud(rng,51,-4,64);
+                for(int i=0;i<21;i++){
+                    int x=rng.Next(0,112),y=rng.Next(552+x/4,611);
+                    E(x,y,17,11,"74b77a");E(x,y-3,15,9,"8ece7b");
+                    Flower(x,y-6,rng.Next(4,9),i%3==0?"fffde6":"ffb2c6");
+                }
+                g.Restore(state);
+            }
+            // A low swing for the sleepy hamster.
+            foreach(int x in new[]{24,106}){
+                Line(x,83,x,230,"965a47",5);Line(x,85,x,225,"ffd596",2);
+                Sakura(x,96,11,"fff3ef");
+            }
+            R(13,226,104,17,8,"d28b59",3);R(18,215,94,18,9,"fff2cd",2);
+            // Gingham cloth and a stitched hem.
+            var cloth=g.Save();g.TranslateTransform(224,408);g.RotateTransform(-6);
+            R(-161,-113,326,243,18,"8abb83");R(-163,-120,326,243,18,milk,2);
+            using(var mask=new GraphicsPath()){
+                mask.AddRectangle(new Rectangle(-155,-112,310,227));g.SetClip(mask);
+                using(var pink=new SolidBrush(Color.FromArgb(92,255,131,150)))
+                    for(int i=-180;i<180;i+=42){
+                        g.FillRectangle(pink,i,-120,21,250);g.FillRectangle(pink,-165,i,335,21);
+                    }
+                g.ResetClip();
+            }
+            using(var stitch=new Pen(C("da857e"),1.6f){DashPattern=new float[]{4,3}})
+                g.DrawRectangle(stitch,-149,-106,298,215);
+            foreach(int x in new[]{-135,135})foreach(int y in new[]{-91,94})Sakura(x,y,11,"ff97b5");
+            g.Restore(cloth);
+            // Woven basket with a cloth liner, a bottle and three-colour dango.
+            E(388,245,55,10,"9ebe7f");
+            R(415,169,24,65,9,"57c1b2",2);R(414,161,26,17,5,milk,2);Flower(427,193,5,milk);
+            using(var handle=new Pen(C(wood),6))g.DrawArc(handle,356,163,47,62,180,180);
+            R(342,201,74,44,10,"e7a45d",3);
+            for(int i=0;i<5;i++)Line(351+i*14,216,351+i*14,239,"c78049",4);
+            for(int i=0;i<3;i++)Line(346,217+i*9,412,217+i*9,"ffd384",3);
+            foreach(int x in new[]{359,377,395}){
+                E(x,199,11,12,"f46965",2);E(x+4,189,6,3,"7baa54");E(x-4,188,5,3,"94cb67");
+            }
+            R(338,201,82,12,5,"fff5d8",2);Sakura(377,218,12,"ffc7d1");
+            E(255,509,41,15,"e29494");E(255,505,41,15,milk,2);
+            for(int i=0;i<2;i++){
+                int y=497+i*11;
+                Line(228,y,286,y,"b9744f",3);
+                for(int j=0;j<3;j++)E(235+14*j,y,7,7,new[]{"ff98ad","fff8de","a2d37b"}[j],1);
+            }
+            b.Save("Assets/Resources/GardenRoom.png",ImageFormat.Png);
+            using(var thumb=new Bitmap(b,450,600))thumb.Save("Library/Picnic.png",ImageFormat.Png);
+        }
+    }
+    static void Main(string[] args){
+        if(args.Length>0&&args[0]=="picnic"){Picnic();return;}
+        if(args.Length>0&&args[0]=="ocean"){OceanArt();return;}
+        if(args.Length>0&&args[0]=="camp"){CampArt();return;}
+        if(args.Length>0&&args[0]=="garden"){Garden();Picnic();return;}
+        using(var b=new Bitmap(1350,1800))
+        using(g=Graphics.FromImage(b)){
+            g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(3,3);
+            g.Clear(C("ffebc8"));
+            for(int i=0;i<450;i+=30)R(i,0,14,200,1,"ffe0b0");
             for(int y=185;y<610;y+=47){
                 R(-2,y,454,47,1,(y/47)%2==0?"f7cb92":"ffd69f");
                 Line(0,y,450,y,"edb980",2);
@@ -266,10 +513,6 @@ class RoomArt {
             R(143,22,164,122,24,milk,4);R(152,31,146,104,17,"9edfee");
             E(260,60,20,20,"ffda65");E(186,72,26,9,milk);E(178,65,12,12,milk);
             E(206,106,31,9,milk);E(215,99,12,12,milk);
-            if(spring){
-                Line(159,100,211,48,wood,6);
-                for(int i=0;i<9;i++)Sakura(165+i*6,90-i*6+i%2*13,12,i%2==0?"ffdeea":"ffabc3");
-            }
             Line(225,30,225,139,milk,8);Line(149,86,299,86,milk,7);
             R(130,135,190,13,6,"edac70",3);
             for(int side=0;side<2;side++){
@@ -316,12 +559,7 @@ class RoomArt {
                 Flower(225+side*143,410,8,milk);Flower(225+side*111,470,5,milk);
                 Flower(225+side*111,350,5,milk);
             }
-            if(spring){
-                E(225,410,179,118,"ef9bb5");E(225,410,163,103,"ffdae3");
-                Sakura(225,410,62,"ffedf0");
-                for(int i=0;i<12;i++)Sakura(225+(int)(143*Math.Cos(i*Math.PI/6)),410+(int)(83*Math.Sin(i*Math.PI/6)),11,"fff9f4");
-            }
-            b.Save(spring?"Assets/Resources/GardenRoom.png":"Assets/Resources/HamRoom.png",ImageFormat.Png);
+            b.Save("Assets/Resources/HamRoom.png",ImageFormat.Png);
             using(var thumb=new Bitmap(b,450,600))thumb.Save("Library/RoomPreview.png",ImageFormat.Png);
         }
     }

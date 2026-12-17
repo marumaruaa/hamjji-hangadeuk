@@ -9,7 +9,7 @@ class CheckRoom {
                 Check((found&(1<<pet.id))==0);
                 found|=1<<pet.id;
                 Check(room.Tap(pet.x,pet.y-pet.lift)&&room.focus==pet&&pet.heart>0);
-                Check(room.speaker==pet);
+                Check(room.speaker==pet&&room.line==RoomLife.Line.Personal);
                 Check(room.Tap(pet.x,pet.y-pet.lift)&&room.line==RoomLife.Line.Again);
             }
             Check(found==mask&&!room.Tap(0,0));
@@ -22,8 +22,8 @@ class CheckRoom {
                 room.Step(1f/fps);
                 if(room.speaker!=null){
                     talk=true;
-                    var box=room.Bubble(158);
-                    Check(box.x>=6&&box.x<=286&&box.y>=6&&box.y+34<=593);
+                    var box=room.Bubble(184);
+                    Check(box.x>=6&&box.x<=260&&box.y>=6&&box.y+34<=593);
                     Check(room.speaker.body.nap==0);
                 }else if(talk)quiet=true;
                 foreach(var p in room.pets){

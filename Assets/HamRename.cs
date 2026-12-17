@@ -119,13 +119,13 @@ public partial class HamGame {
     }
     void DrawRename(){
         Pic(0,225,252,64);
-        Label(24,360,402,48,pendingName,23);
+        Label(24,360,402,48,pendingName,23,InkColor);
         Chip(28,713,185,58,TCancel);
 #if UNITY_EDITOR
-        Label(25,430,400,50,L("광고 테스트 · 실제 광고 아님","Editor ad simulation","広告テスト（エディター）"),18);
+        Label(25,430,400,50,L("광고 테스트 · 실제 광고 아님","Editor ad simulation","広告テスト（エディター）"),18,InkColor);
         Chip(237,713,185,58,L("시청 완료 테스트","Test reward","視聴完了テスト"),true);
 #else
-        Label(25,430,400,50,L("광고 준비 중…","Loading ad…","広告を準備中…"),18);
+        Label(25,430,400,50,L("광고 준비 중…","Loading ad…","広告を準備中…"),18,InkColor);
 #endif
     }
 }

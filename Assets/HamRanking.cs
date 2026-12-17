@@ -10,9 +10,19 @@ using System.Threading.Tasks;
 public partial class HamGame {
 #if UNITY_EDITOR
     bool Practice=>testing;
+    bool previewAllHamsters;
+    int VisibleMask=>previewAllHamsters?(1<<(Bowl.MaxLevel+1))-1:profile.mask;
+    void ToggleHamsterPreview(){
+        if(renaming||privacyBusy)return;
+        previewAllHamsters=!previewAllHamsters;
+        if(!previewAllHamsters&&PreviewOnly)selected=profile.icon;
+        if(room!=null)room=new RoomLife(VisibleMask,System.Environment.TickCount);
+    }
 #else
     bool Practice=>false;
+    int VisibleMask=>profile.mask;
 #endif
+    bool PreviewOnly=>(profile.mask&(1<<selected))==0;
     [System.Serializable] class Profile {
         public string nick;
         public int icon,mask=1;
@@ -148,8 +158,8 @@ public partial class HamGame {
             if(Hit(28,713,185,58)){editing=false;return;}
             if(Hit(266,29,145,52)){OpenRoom();return;}
             if(Hit(296,152,110,54))draft=RandomNick();
-            for(int i=0;i<11;i++)if(Slot(i).Contains(pointer)&&(profile.mask&(1<<i))!=0)selected=i;
-            if(Hit(237,713,185,58)&&Valid(draft)){
+            for(int i=0;i<11;i++)if(Slot(i).Contains(pointer)&&(VisibleMask&(1<<i))!=0)selected=i;
+            if(Hit(237,713,185,58)&&!PreviewOnly&&Valid(draft)){
                 if(NeedsAd)StartRename();else SaveProfile(draft,selected);
             }
             return;
@@ -162,79 +172,93 @@ public partial class HamGame {
     }
     bool Valid(string s)=>names.Check(s)==NicknameFilter.Result.Allowed;
     void NameField(){
-        var style=new GUIStyle(GUI.skin.textField){font=nameFont,fontSize=21,alignment=TextAnchor.MiddleCenter};
+        // Start with an empty style in the garden so high-DPI skins cannot overlay a dark field.
+        var style=Garden||Ocean?new GUIStyle():new GUIStyle(GUI.skin.textField);
+        style.font=nameFont;style.fontSize=21;style.alignment=TextAnchor.MiddleCenter;
+        if(Garden||Ocean)style.padding=new RectOffset(8,8,0,0);
+        if(CurrentMap!=Theme.Home){
+            if(Event.current.type==EventType.Repaint){
+                Box(44,152,242,54,OutlineColor,17);
+                Box(46,154,238,50,Garden?0xfffdf4u:CardColor,15);
+            }
+            style.normal.background=style.hover.background=style.active.background=style.focused.background=null;
+            style.normal.textColor=style.hover.textColor=style.active.textColor=style.focused.textColor=C(InkColor);
+        }
         draft=GUI.TextField(new Rect(44,152,242,54),draft,10,style);
     }
     void Chip(float x,float y,float w,float h,string text,bool active=false){
-        Box(x,y,w,h,active?berry:0xffdfaa,18);
-        Label(x,y,w,h,text,18,active?white:brown);
+        Box(x,y,w,h,active?ActionColor:SoftColor,18);
+        Label(x,y,w,h,text,18,active?ActionInk:InkColor);
     }
     void DrawRanks(){
         if(room!=null){DrawRoom();return;}
-        Box(14,16,422,768,white,32);
+        if(CurrentMap!=Theme.Home)Box(11,13,428,774,OutlineColor,35);
+        Box(14,16,422,768,PanelColor,32);
         if(renaming){DrawRename();return;}
         if(editing){
-            Label(30,29,210,52,TMyHam,28);
-            Box(266,29,145,52,0x9dd6bf,18);
-            Label(266,29,145,52,RoomTitle,18,0x254d43);
-        }else Label(0,29,450,49,TBoard,30);
+            Label(30,29,210,52,TMyHam,28,InkColor);
+            Box(266,29,145,52,Camp?0xc1caffu:Garden?0xffbad4u:SoftColor,18);
+            Label(266,29,145,52,RoomTitle,18,Camp?0x302e55u:InkColor);
+        }else Label(0,29,450,49,TBoard,30,InkColor);
         Chip(28,713,185,58,editing?TCancel:TProfile);
         if(!editing)Chip(237,713,185,58,TBack,true);
         if(editing){
-            Label(0,96,450,38,TName,20);
+            Label(0,96,450,38,TName,20,InkColor);
             NameField();Chip(296,152,110,54,TRandom);
             var result=names.Check(draft);
             bool valid=result==NicknameFilter.Result.Allowed;
-            if(valid)Chip(237,713,185,58,NeedsAd?WatchLabel:TSave,true);
+            if(PreviewOnly)Chip(237,713,185,58,L("미리보기 전용","Preview only","プレビュー専用"));
+            else if(valid)Chip(237,713,185,58,NeedsAd?WatchLabel:TSave,true);
             else{
-                Box(237,713,185,58,0xeadfd0,18);
-                Label(237,713,185,58,L("저장 불가","Can't save","保存できません"),18,0x705e57);
+                Box(237,713,185,58,Camp?0x393c57u:Garden?0xeedee5u:0xeadfd0u,18);
+                Label(237,713,185,58,L("저장 불가","Can't save","保存できません"),18,Camp?0xc5c7dcu:0x705e57u);
             }
             string hint=result==NicknameFilter.Result.Blocked
                 ?L("사용할 수 없는 닉네임이에요. 다른 이름을 골라 주세요.","Please choose a different nickname.","この名前は使えません。別の名前を選んでね。")
                 :valid&&draft!=profile.nick?L("사용할 수 있는 닉네임이에요","Nickname allowed.","使える名前です。"):THint;
-            Label(22,214,406,42,hint,16,valid?brown:berry);
+            Label(22,214,406,42,hint,16,valid?InkColor:Camp?0xffabbcu:AccentColor);
             for(int i=0;i<11;i++){
-                Rect r=Slot(i);bool open=(profile.mask&(1<<i))!=0;
-                Box(r.x,r.y,r.width,r.height,i==selected?0xffc174u:0xffeed7u,18);
+                Rect r=Slot(i);bool open=(VisibleMask&(1<<i))!=0;
+                if(i==selected&&CurrentMap!=Theme.Home)Box(r.x-2,r.y-2,r.width+4,r.height+4,AccentColor,20);
+                Box(r.x,r.y,r.width,r.height,i==selected?SelectedColor:CardColor,18);
                 if(open)Pic(i,r.center.x,r.center.y-8,26);
-                Label(r.x,r.y+55,84,28,LevelText(i+1),14);
-                if(!open)Label(r.x,r.y,84,56,TLocked,16);
+                Label(r.x,r.y+55,84,28,LevelText(i+1),14,InkColor);
+                if(!open)Label(r.x,r.y,84,56,TLocked,16,InkColor);
             }
             float gridBottom=Slot(Bowl.MaxLevel).yMax;
             float bottom=PrivacyRequired?657:707;
-            bool showNotice=valid&&(NeedsAd||renameMessage!="");
+            bool showNotice=!PreviewOnly&&valid&&(NeedsAd||renameMessage!="");
             if(showNotice){
                 bottom-=30;
-                Label(32,bottom,386,30,RenameHint,15);
+                Label(32,bottom,386,30,RenameHint,15,InkColor);
             }
             var info=HamInfo(selected);
             float mid=(gridBottom+bottom)*.5f;
-            Box(42,mid-33,366,66,0xffeed7,18);
-            Label(52,mid-32,346,32,info.name,21,berry);
-            Label(52,mid,346,29,info.bio,15);
+            Box(42,mid-33,366,66,CardColor,18);
+            Label(52,mid-32,346,32,info.name,21,AccentColor);
+            Label(52,mid,346,29,info.bio,15,InkColor);
             DrawPrivacy();
             return;
         }
         Chip(28,88,185,54,TAll,!weekly);Chip(237,88,185,54,TWeek,weekly);
-        Label(0,143,450,31,weekly?TReset:TTop,14);
+        Label(0,143,450,31,weekly?TReset:TTop,14,InkColor);
         for(int i=0;i<10&&offset+i<entries.Count;i++){
             var a=entries[offset+i];int y=175+i*37;
             Profile p=null;
             if(a==mine)p=profile;
             else if(!string.IsNullOrEmpty(a.Metadata))try{p=JsonUtility.FromJson<Profile>(a.Metadata);}catch(System.ArgumentException){}
-            if(a==mine||i%2==0)Box(28,y,394,36,a==mine?0xffd48du:0xffefdbu,12);
-            Label(30,y,57,36,RankText(a.Rank+1),15);
+            if(a==mine||i%2==0)Box(28,y,394,36,a==mine?SelectedColor:CardColor,12);
+            Label(30,y,57,36,RankText(a.Rank+1),15,InkColor);
             Pic(Mathf.Clamp(p?.icon??0,0,10),107,y+18,15);
-            Label(128,y,191,36,Valid(p?.nick)?p.nick:THam,15);
-            Label(319,y,98,36,a.Score.ToString("N0"),15,berry);
+            Label(128,y,191,36,Valid(p?.nick)?p.nick:THam,15,InkColor);
+            Label(319,y,98,36,a.Score.ToString("N0"),15,a==mine?InkColor:AccentColor);
         }
-        Label(0,348,450,46,notice,18);
+        Label(0,348,450,46,notice,18,InkColor);
         Chip(32,553,90,48,TPrev);Chip(328,553,90,48,TNext);
-        Label(125,553,200,48,(offset/10+1)+" / "+Mathf.Max(1,(entries.Count+9)/10),17);
-        Box(28,615,394,82,0xffebc3,20);
+        Label(125,553,200,48,(offset/10+1)+" / "+Mathf.Max(1,(entries.Count+9)/10),17,InkColor);
+        Box(28,615,394,82,CardColor,20);
         Pic(profile.icon,75,656,29);
-        Label(114,619,287,35,profile.nick,18);
-        Label(114,654,287,35,mine==null?L("기기 최고 ","Device best ","端末ベスト ")+ScoreText(best.ToString()):RankText(mine.Rank+1)+"   "+ScoreText(mine.Score.ToString()),17,berry);
+        Label(114,619,287,35,profile.nick,18,InkColor);
+        Label(114,654,287,35,mine==null?L("기기 최고 ","Device best ","端末ベスト ")+ScoreText(best.ToString()):RankText(mine.Rank+1)+"   "+ScoreText(mine.Score.ToString()),17,AccentColor);
     }
 }
