@@ -128,7 +128,7 @@ public partial class HamGame {
         if(Camp&&CampTap(x,y))return true;
         if(Camp&&hit==null)return false;
         if(hit!=null){
-            room.Tap(hit.x,hit.y-hit.lift);Sound("Squeak",.24f,1.16f-.03f*hit.id);
+            QuestPetTap(hit.x,hit.y-hit.lift);Sound("Squeak",.24f,1.16f-.03f*hit.id);
             return true;
         }
         for(int i=0;i<2;i++){

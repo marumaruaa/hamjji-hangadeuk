@@ -122,7 +122,12 @@ public partial class HamGame {
         if(Has(ResetItem.Maps)||!MapUnlocked(selectedMap)){
             selectedMap=Theme.Home;PlayerPrefs.SetInt("ham.map",0);
         }
-        if(item==ResetItem.All)BeginWelcomeName();
+        if(item==ResetItem.All){
+            PlayerPrefs.DeleteKey(QuestKey);
+            PlayerPrefs.DeleteKey(AttendanceKey);
+            PlayerPrefs.DeleteKey(AttendanceShownKey);
+            InitQuests();BeginWelcomeName();
+        }
         PlayerPrefs.Save();
         editorMap=practiceMap=null;previewMap=selectedMap;
         cookieNotice=0;village=null;LoadRoomArt();EnsureVillage();

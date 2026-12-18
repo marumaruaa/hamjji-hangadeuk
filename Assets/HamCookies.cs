@@ -102,11 +102,11 @@ public partial class HamGame {
         Dot(.28f,-.414f,.048f,0xb4693e);
         if(r>=25){Glint(x-r*.99f,y+r*.35f,r*.22f);Glint(x+r*.95f,y-r*.76f,r*.27f);}
     }
-    void DrawCookies(Rect r){
+    void DrawCookies(Rect r,int? displayBalance=null){
         Box(r.x,r.y,r.width,r.height,PanelColor,21);
         Box(r.x+3,r.y+3,r.width-6,r.height-6,CardColor,19);
         CookieIcon(r.x+24,r.center.y,18);
-        Label(r.x+44,r.y,r.width-51,r.height,cookies.ToString("N0"),17,InkColor);
+        Label(r.x+44,r.y,r.width-51,r.height,(displayBalance??cookies).ToString("N0"),17,InkColor);
     }
     void CookieToast(){
         Box(93,135,264,45,PanelColor,20);

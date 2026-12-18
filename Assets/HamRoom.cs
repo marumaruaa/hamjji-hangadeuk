@@ -52,14 +52,71 @@ public partial class HamGame {
             3=>new Rect(382,y,54,54),
             4=>new Rect(362,bottom,72,68),
             5=>new Rect(387,y+61,44,44),
-            6=>new Rect(19,y+61,44,44),
-            8 when CurrentMap!=Theme.Home=>new Rect(199,y+61,180,44),
-            9=>new Rect(71,y+61,121,44),
+            6=>new Rect(14,y+61,44,44),
+            8=>new Rect(164,y+61,119,44),
+            11=>new Rect(287,y+61,44,44),
+            10=>new Rect(335,y+61,46,44),
+            9=>new Rect(62,y+61,98,44),
 #if UNITY_EDITOR || UNITY_IOS
             7=>new Rect(201,y,170,54),
 #endif
             _=>default
         };
+    }
+    const float LobbyHoldSeconds=.5f;
+    float lobbyPressStart;
+    bool lobbyPressCancelled;
+    bool LobbyLongPress=>Time.unscaledTime-lobbyPressStart>=LobbyHoldSeconds;
+    int LobbyButtonInput(int hit){
+        if(Input.GetMouseButtonDown(0)){
+            lobbyPressStart=Time.unscaledTime;
+            lobbyPressCancelled=false;
+            return hit;
+        }
+        if(hit!=pressed)lobbyPressCancelled=true;
+        if(Input.GetMouseButtonUp(0))
+            return lobbyPressCancelled||LobbyLongPress?-1:hit;
+        if(!Input.GetMouseButton(0))pressed=-1;
+        return -2;
+    }
+    string LobbyTip(int id)=>id switch {
+        0=>L("햄찌를 합치는 게임을 시작해요","Start a hamster merge game.","ハムを合体させるゲームを始めるよ"),
+        1=>L("맵을 구경하고 다른 장소로 떠나요","Preview maps and choose a destination.","マップを選んでお出かけしよう"),
+        2=>L("내 햄찌와 닉네임을 관리해요","Manage your hammies and nickname.","ハムやニックネームを管理するよ"),
+        3=>L("소리와 언어 등 게임 설정을 바꿔요","Adjust sound, language and more.","音や言語などを設定するよ"),
+        4=>L("게임 종료 안내를 열어요","View exit options.","ゲーム終了の案内を開くよ"),
+        5=>L("게임 방법과 쿠키 사용법을 알아봐요","Learn how to play and use cookies.","遊び方やクッキーの使い方を見よう"),
+        6=>L("전체 순위와 이번 주 순위를 확인해요","See all-time and weekly rankings.","総合と週間ランキングを見るよ"),
+        7=>L("씨앗 상점을 열어 충전해요","Open the seed shop to get more seeds.","ショップで種を買えるよ"),
+        8=>L("이 맵에서 즐길 수 있는 놀이를 알아봐요","See what you can do on this map.","このマップの遊び方を見るよ"),
+        9=>L("햄찌쿠키 보유량과 사용처를 확인해요","Check your cookies and how to use them.","クッキーの数と使い道を見るよ"),
+        10=>L("오늘의 부탁과 출석 보상을 확인해요","Check quests and daily rewards.","今日のお願いと出席ボーナスを確認"),
+        11=>showHamInfo?L("짧게 누르면 햄찌 설명을 숨겨요","Tap to hide hamster info.","タップでハムの説明を隠すよ"):
+            L("짧게 누르면 햄찌 설명을 다시 보여줘요","Tap to show hamster info.","タップでハムの説明を表示するよ"),
+        _=>""
+    };
+    void DrawLobbyTip(){
+#if UNITY_EDITOR || UNITY_IOS
+        if(seedDialog)return;
+#endif
+        if(pressed<0||pressed>11||lobbyPressCancelled||!LobbyLongPress||!Input.GetMouseButton(0))return;
+        var r=LobbyRect(pressed);
+        if(!r.Contains(pointer))return;
+        bool above=r.center.y>400;
+        float x=Mathf.Clamp(r.center.x-166,9,109);
+        float y=above?r.y-76:r.yMax+22;
+        float tail=Mathf.Clamp(r.center.x,x+22,x+310);
+        Box(x,y+4,332,54,0x281630,24,.18f);
+        for(int i=0;i<2;i++){
+            float inset=i*2;
+            uint color=i==0?OutlineColor:PanelColor;
+            Box(x+inset,y+inset,332-2*inset,54-2*inset,color,24-inset);
+            for(int j=0;j<10;j++){
+                float half=11-j-inset;
+                if(half>0)Box(tail-half,(above?y+51+j:y+1-j),2*half,2,color);
+            }
+        }
+        Label(x+12,y,308,54,LobbyTip(pressed),16,InkColor);
     }
     int LobbyInput(){
         EnsureVillage();
@@ -74,14 +131,14 @@ public partial class HamGame {
 #endif
             if(StepAlienRoom())return -2;
             int hit=-1;
-            for(int i=0;i<=9;i++)if(LobbyRect(i).Contains(pointer))hit=i;
-            if(pressed>=0||Input.GetMouseButtonDown(0)&&hit>=0)return hit;
+            for(int i=0;i<=11;i++)if((i!=8||CurrentMap!=Theme.Home)&&LobbyRect(i).Contains(pointer))hit=i;
+            if(pressed>=0||Input.GetMouseButtonDown(0)&&hit>=0)return LobbyButtonInput(hit);
             if(room.eventTime>0){pressedPet=null;return -2;}
             bool up=Input.GetMouseButtonUp(0);
             if(CurrentMap==Theme.Home||!PicnicInput(up)){
-                if(up&&room.Tap(pointer.x,pointer.y-RoomTop))Sound("Squeak",.28f);
+                if(up&&QuestPetTap(pointer.x,pointer.y-RoomTop))Sound("Squeak",.28f);
             }
-            if(up&&room.focus!=null)
+            if(showHamInfo&&up&&room.focus!=null)
                 infoUntil=room.Nearest(pointer.x,pointer.y-RoomTop)==room.focus?Time.unscaledTime+3:0;
             return -2;
         }finally{room=null;}
@@ -109,6 +166,23 @@ public partial class HamGame {
         if(id==0)Box(r.x+4,r.y+4,r.width-8,r.height-8,ActionColor,radius-4);
         return r;
     }
+    void DrawInfoToggle(Rect r){
+        float x=r.center.x,y=r.center.y;
+        Box(x-19,y-16,38,38,OutlineColor,19);
+        if(pressed==11&&r.Contains(pointer))y+=3;
+        Box(x-19,y-19,38,38,PanelColor,19);
+        Box(x-15,y-11,30,22,showHamInfo?ActionColor:SoftColor,6);
+        Pic(0,x-6,y,8);
+        for(int i=-1;i<=1;i++)
+            Box(x+3,y+i*4-1,i==1?5:8,2,showHamInfo?ActionInk:InkColor,1);
+        if(!showHamInfo){
+            var old=GUI.matrix;
+            GUI.matrix=old*Matrix4x4.TRS(new Vector3(x,y),Quaternion.Euler(0,0,-45),Vector3.one);
+            Box(-18,-3,36,6,PanelColor,3);
+            Box(-18,-1.7f,36,3.4f,0xd74b52,2);
+            GUI.matrix=old;
+        }
+    }
     void DrawLobby(){
         EnsureVillage();
         room=village;
@@ -132,14 +206,17 @@ public partial class HamGame {
         GUI.DrawTexture(new Rect(r.center.x-18,r.center.y-18,36,36),lobbyCrownIcon);
         r=LobbyTile(5);
         GUI.DrawTexture(new Rect(r.center.x-16,r.center.y-16,32,32),lobbyHelpIcon);
-        float nameY=LobbyRect(5).y+3;
+        var nameRect=LobbyRect(8);
+        float nameY=nameRect.y+3;
         DrawCookies(LobbyRect(9));
-        Box(199,nameY+3,180,38,OutlineColor,19);
-        Box(199,nameY,180,38,PanelColor,19);
-        Label(204,nameY,CurrentMap==Theme.Home?170:138,38,MapName(CurrentMap),16,InkColor);
+        DrawQuestIcon(LobbyTile(10));
+        DrawInfoToggle(LobbyRect(11));
+        Box(nameRect.x,nameY+3,nameRect.width,38,OutlineColor,19);
+        Box(nameRect.x,nameY,nameRect.width,38,PanelColor,19);
+        Label(nameRect.x+4,nameY,nameRect.width-(CurrentMap==Theme.Home?8:30),38,MapName(CurrentMap),15,InkColor);
         if(CurrentMap!=Theme.Home){
-            Box(346,nameY+6,26,26,SoftColor,13);
-            Label(346,nameY+5,26,26,"i",17,InkColor);
+            Box(nameRect.xMax-25,nameY+8,22,22,SoftColor,11);
+            Label(nameRect.xMax-25,nameY+7,22,22,"i",15,InkColor);
         }
         r=LobbyTile(0);
         Label(151,r.y,169,66,TPlay,29,ActionInk);
@@ -150,13 +227,14 @@ public partial class HamGame {
         r=LobbyTile(4);
         GUI.DrawTexture(new Rect(r.center.x-18,r.y+5,36,36),lobbyExitIcon);
         Label(365,r.y+39,66,25,TExit,14,InkColor);
-        if(village.focus!=null&&Time.unscaledTime<infoUntil){
+        if(showHamInfo&&village.focus!=null&&Time.unscaledTime<infoUntil){
             var info=HamInfo(village.focus.id);
             Box(30,606,390,74,PanelColor,24,.96f);
             Label(40,608,370,32,info.name,19,AccentColor);
             Label(40,640,370,32,info.bio,15,InkColor);
         }
         if(page==Page.Home&&picnicGuide)DrawPicnicGuide();
+        else if(page==Page.Home&&!ranks&&!questOpen&&!cookieHelp&&!giftPending&&alienPanel==AlienPanel.None)DrawLobbyTip();
     }
     Texture2D roomArt,roomWalk;
     // Keep the second toolbar above the scene, including its shadow, on short screens.
@@ -186,11 +264,13 @@ public partial class HamGame {
         if(StepAlienRoom())return;
         if(watching||room.eventTime>0){pressedPet=null;return;}
         if((Garden||Camp||Ocean||SpaceMap)&&PicnicInput(tap))return;
-        if(tap&&room.Tap(pointer.x,pointer.y-RoomTop))
+        if(tap&&QuestPetTap(pointer.x,pointer.y-RoomTop))
             Sound("Squeak",.28f,1.16f-.03f*room.focus.id);
     }
     void RoomHeart(float x,float y,float time){
         float size=Mathf.Clamp01(time*4)*Mathf.Clamp01((1.12f-time)*8);
+        // The visitor loop includes a pause between hearts. Zero scale is not invertible.
+        if(size<=0f)return;
         var old=GUI.matrix;
         GUI.matrix=old*Matrix4x4.TRS(new Vector3(x,y+time*23-24),Quaternion.identity,new Vector3(size,size,1));
         Box(-10,-8,12,12,0xf45368,6);Box(-2,-8,12,12,0xf45368,6);
@@ -450,7 +530,7 @@ public partial class HamGame {
         GUI.matrix=layout*Matrix4x4.Translate(Vector3.up*(.65f*extraY));
         Box(14,699,422,86,CardColor,22);
         if(room.held!=null){GUI.matrix=layout;DrawHeldPet();return;}
-        if(room.focus==null){
+        if(!showHamInfo||room.focus==null){
             Label(24,702,402,42,L("햄찌를 톡 눌러 인사해 봐요!","Tap a hamster to say hello!","ハムちゃんをタップしてごあいさつ！"),19,AccentColor);
             Label(24,742,402,32,SpaceMap?L("행성이나 로켓을 눌러 우주를 탐험해요","Tap a planet or the rocket to explore.","惑星やロケットをタップして冒険しよう"):Ocean?L("조개로 옮기거나 해파리와 산호를 눌러 봐요","Try a shell, or tap a jellyfish or coral.","貝に運んだり、クラゲやサンゴをタップ！"):Camp?L("길게 눌러 옮기거나 랜턴과 반딧불이를 눌러 봐요","Hold and drag, or tap the lantern and fireflies.","長押しで移動。ランタンやホタルをタップ！"):Garden?L("길게 눌러 옮기거나 벚나무와 오리를 눌러 봐요","Hold and drag, or tap the trees and ducks.","長押しで移動。桜やアヒルもタップしてね"):L("새로 만난 햄찌도 여기에 살아요","New hamsters move in as you unlock them.","仲間が増えるとここに引っ越してくるよ"),15,InkColor);
         }else{

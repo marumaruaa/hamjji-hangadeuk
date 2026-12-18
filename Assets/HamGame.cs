@@ -13,7 +13,7 @@ public partial class HamGame:MonoBehaviour {
     bool paused,aim;
     enum Page { Home, Play, Options, Exit, Maps, Help }
     Page page=Page.Home,back;
-    bool guide,points;
+    bool guide,points,showHamInfo;
     int pressed=-1;
     // Keep the board in 450 x 800 coordinates. Only the surrounding UI uses extra height.
     float extraY;
@@ -78,9 +78,10 @@ public partial class HamGame:MonoBehaviour {
         assets.Poll(out loadFraction);
         yield return null;
         // Local data is sufficient to enter the lobby. Sync continues independently.
-        InitProfile();InitCookies();LoadAlien();
+        InitProfile();InitCookies();LoadAlien();InitQuests();
         guide=PlayerPrefs.GetInt("guide",1)!=0;
         points=PlayerPrefs.GetInt("points",1)!=0;
+        showHamInfo=PlayerPrefs.GetInt("ham.showInfo",1)!=0;
         while(!assets.Poll(out loadFraction))yield return null;
         EnsureVillage();
         loadFraction=1;
@@ -97,6 +98,7 @@ public partial class HamGame:MonoBehaviour {
 #if UNITY_EDITOR
             if(!testing){
 #endif
+            TrackQuestScore();
             Unlock(game.lastAward);best=Mathf.Max(game.score,best);
             PlayerPrefs.SetInt("best.v2",best);
 #if UNITY_EDITOR
@@ -111,6 +113,7 @@ public partial class HamGame:MonoBehaviour {
 #endif
     }
     void OnApplicationPause(bool sleep){
+        if(!sleep)attendanceOnEntry=true;
         if(sleep){CancelAlienDrag();pressed=-1;paused=game!=null;aim=false;PlayerPrefs.Save();}
     }
     void Home(){
@@ -147,6 +150,13 @@ public partial class HamGame:MonoBehaviour {
                 else if(choice==6)ShowRanks();
                 else if(choice==8)picnicGuide=true;
                 else if(choice==9)cookieHelp=true;
+                else if(choice==10)questOpen=true;
+                else if(choice==11){
+                    showHamInfo=!showHamInfo;
+                    infoUntil=0;
+                    PlayerPrefs.SetInt("ham.showInfo",showHamInfo?1:0);
+                    PlayerPrefs.Save();
+                }
 #if UNITY_EDITOR || UNITY_IOS
                 else if(choice==7)OpenSeeds(false);
 #endif
@@ -228,6 +238,8 @@ public partial class HamGame:MonoBehaviour {
         if(loadingLobby)return;
         if(welcomeNaming){WelcomeNameInput();return;}
         if(giftPending){GiftInput();return;}
+        UpdateQuestDay();
+        if(questOpen){QuestInput();return;}
         if(alienPanel!=AlienPanel.None){AlienInput();return;}
         if(cookieHelp||petNaming){CookieInput();return;}
         if(policyOpen){PolicyInput();return;}
@@ -256,6 +268,7 @@ public partial class HamGame:MonoBehaviour {
                 PicnicGuideInput(Input.GetMouseButtonUp(0));
                 return;
             }
+            if(ShowEntryAttendance())return;
         }
         if(ranks){RankInput();return;}if(Input.GetKeyDown(KeyCode.Escape)){
 #if UNITY_EDITOR
@@ -274,7 +287,7 @@ public partial class HamGame:MonoBehaviour {
             game.seedReady=current==Bowl.Seed;
             while(clock>=Bowl.Tick){game.Step();clock-=Bowl.Tick;}
         }
-        if(game.Over){Sound("Over");if(!Practice){GiveCookies(game.score/100);FinishRank();}}
+        if(game.Over){Sound("Over");if(!Practice){TrackQuest(DailyTasks.Kind.Round);GiveCookies(game.score/100);FinishRank();}}
         pops.RemoveAll(p=>Time.time-p.time>.8f);
 #if UNITY_EDITOR
         if(testing&&StageInput())return;
@@ -482,6 +495,13 @@ public partial class HamGame:MonoBehaviour {
             if(Event.current.type==EventType.Repaint){
                 GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
                 DrawWelcomeGift();
+            }
+            return;
+        }
+        if(questOpen){
+            if(Event.current.type==EventType.Repaint){
+                GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
+                DrawQuestPanel();
             }
             return;
         }

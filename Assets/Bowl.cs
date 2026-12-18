@@ -33,6 +33,10 @@ public class Bowl {
         for(int i=0;i<4;i++)if((mask&(1<<i))!=0 && index--==0)return i;
         return choice%4;
     }
+#if UNITY_6000_7_OR_NEWER
+    // Only cosmetic animation timing is shared. It can continue across play sessions.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public class Ball {
         public enum Face {Open,Half,Blink,Happy,Cry}
         static readonly Random expressions=new Random();

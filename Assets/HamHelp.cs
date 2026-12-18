@@ -65,8 +65,10 @@ public partial class HamGame {
         if(feedbackOpen)DrawFeedback();
     }
     void CookieGuide(){
-        CookieIcon(100,228,26);
-        Label(136,202,240,52,CookieTitle+"   "+cookies.ToString("N0"),22,InkColor);
+        CookieIcon(94,227,25);
+        Label(136,186,240,28,CookieTitle+"   "+cookies.ToString("N0"),21,InkColor);
+        Label(136,211,240,22,L("오늘의 부탁 · 하루 최대 150개","Daily quests · Up to 150","今日のお願い · 1日最大150枚"),14,AccentColor);
+        Label(136,234,240,22,L("출석 30개 · 7일차 100개","Check-in 30 · Day 7: 100","出席30枚・7日目100枚"),14,AccentColor);
         void Reward(int y,string text,int amount){
             Box(31,y,388,44,CardColor,16);
             Label(41,y,267,44,text,16,InkColor);
