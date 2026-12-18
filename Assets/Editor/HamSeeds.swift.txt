@@ -11,8 +11,11 @@ private struct Wallet: Codable {
 
 @MainActor private final class SeedStore {
     static let shared = SeedStore()
-    let sku = "com.hampocket.hamjjihangadeuk.seeds1000"
-    var product: Product?
+    // Keep the original service name so existing balances and receipts survive upgrades.
+    let walletService = "com.hampocket.hamjjihangadeuk.seeds1000"
+    let packs: [(base:Int, bonus:Int)] = [(500,0),(1000,0),(1500,100),(3000,500)]
+    func sku(_ base:Int) -> String { "com.hampocket.hamjjihangadeuk.seeds\(base)" }
+    var products: [String:Product] = [:]
     var wallet = Wallet()
     var environment: AppStore.Environment?
     var status = "loading"
@@ -25,7 +28,7 @@ private struct Wallet: Codable {
     }
     func key(_ env: AppStore.Environment) -> [String:Any] {
         [kSecClass as String:kSecClassGenericPassword,
-         kSecAttrService as String:sku,
+         kSecAttrService as String:walletService,
          kSecAttrAccount as String:"wallet.v1." + env.rawValue]
     }
     func load(_ env: AppStore.Environment) throws {
@@ -60,14 +63,15 @@ private struct Wallet: Codable {
     }
     func deliver(_ result: VerificationResult<Transaction>) async {
         guard case .verified(let tx) = result else { report("failed"); return }
-        guard tx.productID == sku, tx.productType == .consumable,
+        guard let pack = packs.first(where: { sku($0.base) == tx.productID }), tx.productType == .consumable,
               tx.environment == environment, tx.appBundleID == Bundle.main.bundleIdentifier else { return }
         if tx.revocationDate != nil { await tx.finish(); return }
         if !wallet.deliveries.contains(tx.id) {
             var next = wallet
+            let total = pack.base + pack.bonus
             guard tx.purchasedQuantity > 0,
-                  tx.purchasedQuantity <= (Int(Int32.max) - next.balance) / 1000 else { report("failed"); return }
-            next.balance += 1000 * tx.purchasedQuantity
+                  tx.purchasedQuantity <= (Int(Int32.max) - next.balance) / total else { report("failed"); return }
+            next.balance += total * tx.purchasedQuantity
             next.deliveries.insert(tx.id)
             guard commit(next) else { report("failed"); return }
         }
@@ -93,15 +97,16 @@ private struct Wallet: Codable {
                     try load(verified.environment)
                 }
                 for await result in Transaction.unfinished { await deliver(result) }
-                guard AppStore.canMakePayments else { product = nil; report("unavailable"); return }
-                let products = try await Product.products(for:[sku])
-                product = products.first { $0.id == sku && $0.type == .consumable }
-                if status == "loading" { report(product == nil ? "unavailable" : "ready") }
-            } catch { report("unavailable") }
+                guard AppStore.canMakePayments else { products.removeAll(); report("unavailable"); return }
+                let items = try await Product.products(for:packs.map { sku($0.base) })
+                products.removeAll()
+                for item in items where item.type == .consumable { products[item.id] = item }
+                if status == "loading" { report(products.isEmpty ? "unavailable" : "ready") }
+            } catch { products.removeAll(); report("unavailable") }
         }
     }
-    func buy() {
-        guard !busy, let item = product, environment != nil, AppStore.canMakePayments else {
+    func buy(_ base:Int) {
+        guard !busy, let item = products[sku(base)], environment != nil, AppStore.canMakePayments else {
             if !busy { report("unavailable") }
             return
         }
@@ -124,12 +129,16 @@ private struct Wallet: Codable {
 }
 
 @MainActor @_cdecl("HamSeedStart") public func hamSeedStart() { SeedStore.shared.start() }
-@MainActor @_cdecl("HamSeedBuy") public func hamSeedBuy() { SeedStore.shared.buy() }
+@MainActor @_cdecl("HamSeedBuy") public func hamSeedBuy(_ base:Int32) { SeedStore.shared.buy(Int(base)) }
 @MainActor @_cdecl("HamSeedRevision") public func hamSeedRevision() -> Int32 { SeedStore.shared.revision }
 @MainActor @_cdecl("HamSeedRead") public func hamSeedRead() -> UnsafeMutablePointer<CChar>? {
     let store = SeedStore.shared
     let values: [String:Any] = ["balance":store.wallet.balance, "owned":store.wallet.owned,
-        "status":store.status, "busy":store.busy, "price":store.product?.displayPrice ?? ""]
+        "status":store.status, "busy":store.busy,
+        "offers":store.packs.map { pack -> [String:Any] in
+            ["amount":pack.base, "bonus":pack.bonus,
+             "price":store.products[store.sku(pack.base)]?.displayPrice ?? ""]
+        }]
     guard let data = try? JSONSerialization.data(withJSONObject:values) else { return nil }
     return strdup(String(decoding:data,as:UTF8.self))
 }

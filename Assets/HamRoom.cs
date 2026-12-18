@@ -80,7 +80,7 @@ public partial class HamGame {
         return -2;
     }
     string LobbyTip(int id)=>id switch {
-        0=>L("햄찌를 합치는 게임을 시작해요","Start a hamster merge game.","ハムを合体させるゲームを始めるよ"),
+        0=>L("햄찌와 함께할 놀이를 골라요","Choose a game to play.","ハムと遊ぶゲームを選ぼう"),
         1=>L("맵을 구경하고 다른 장소로 떠나요","Preview maps and choose a destination.","マップを選んでお出かけしよう"),
         2=>L("내 햄찌와 닉네임을 관리해요","Manage your hammies and nickname.","ハムやニックネームを管理するよ"),
         3=>L("소리와 언어 등 게임 설정을 바꿔요","Adjust sound, language and more.","音や言語などを設定するよ"),

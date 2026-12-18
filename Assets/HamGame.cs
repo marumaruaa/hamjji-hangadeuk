@@ -11,7 +11,7 @@ public partial class HamGame:MonoBehaviour {
     int current,next,best,count;
     float x=225,scale,left,top,clock;
     bool paused,aim;
-    enum Page { Home, Play, Options, Exit, Maps, Help }
+    enum Page { Home, Play, Options, Exit, Maps, Help, Games }
     Page page=Page.Home,back;
     bool guide,points,showHamInfo;
     int pressed=-1;
@@ -141,7 +141,7 @@ public partial class HamGame:MonoBehaviour {
         Sound("Tap",.34f);
         switch(page){
             case Page.Home:
-                if(choice==0)ResetGame();
+                if(choice==0)page=Page.Games;
                 else if(choice==1){previewMap=CurrentMap;page=Page.Maps;}
                 else if(choice==2)OpenProfile();
                 else if(choice==3)Options();
@@ -225,16 +225,26 @@ public partial class HamGame:MonoBehaviour {
         return true;
     }
 #endif
+    // The safe area and touch positions both use a bottom-left screen origin.
+    bool FitViewport(Rect area,float screenHeight){
+        scale=Mathf.Min(area.width/450f,area.height/800f);
+        if(!(scale>0)||!float.IsFinite(scale)){
+            scale=0;
+            return false;
+        }
+        extraY=Mathf.Clamp((area.height/scale-800)*.4f,0,90);
+        left=area.center.x-225*scale;
+        top=screenHeight-area.center.y-400*scale;
+        return true;
+    }
+    Vector2 BoardPoint(Vector2 point,float screenHeight)=>
+        new Vector2((point.x-left)/scale,(screenHeight-point.y-top)/scale);
     void Update(){
 #if UNITY_IOS && !UNITY_EDITOR
         if(!loadingLobby)PollSeeds();
 #endif
-        var area=Screen.safeArea;
-        scale=Mathf.Min(area.width/450,area.height/800);
-        if(scale<=0)return;
-        extraY=Mathf.Clamp((area.height/scale-800)*.4f,0,90);
-        left=area.center.x-225*scale;top=Screen.height-area.center.y-400*scale;
-        pointer=new Vector2((Input.mousePosition.x-left)/scale,(Screen.height-Input.mousePosition.y-top)/scale);
+        if(!FitViewport(Screen.safeArea,Screen.height))return;
+        pointer=BoardPoint(Input.mousePosition,Screen.height);
         if(loadingLobby)return;
         if(welcomeNaming){WelcomeNameInput();return;}
         if(giftPending){GiftInput();return;}
@@ -261,6 +271,7 @@ public partial class HamGame:MonoBehaviour {
         }
 #endif
         if(page==Page.Maps){MapInput();return;}
+        if(page==Page.Games){GamePickerInput();return;}
         if(page==Page.Help){HelpInput();return;}
         if(page==Page.Home&&!ranks){
             EnsureVillage();
@@ -517,7 +528,7 @@ public partial class HamGame:MonoBehaviour {
         Box(0,0,Screen.width,Screen.height,SpaceMap?0x181640u:Ocean?0x16577au:Camp?0x22234cu:Garden?0xffd7e3u:0xffdba4u);
         GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
         if(policyOpen){DrawPolicy();return;}
-        if(!loadingLobby&&!ranks&&game==null&&page!=Page.Help&&page!=Page.Maps){
+        if(!loadingLobby&&!ranks&&game==null&&page!=Page.Help&&page!=Page.Maps&&page!=Page.Games){
             DrawLobby();
             if(page!=Page.Home)Dialog();
 #if UNITY_EDITOR || UNITY_IOS
@@ -541,6 +552,7 @@ public partial class HamGame:MonoBehaviour {
         if(page==Page.Help){DrawHelp();return;}
         if(game==null){
             if(page==Page.Maps)DrawMaps();
+            else if(page==Page.Games)DrawGamePicker();
             else if(page!=Page.Home)Dialog();
             return;
         }

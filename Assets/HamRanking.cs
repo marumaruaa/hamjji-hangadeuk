@@ -408,7 +408,7 @@ public partial class HamGame {
             if(HasAlien&&Slot(IntroCount).Contains(pointer)){alienPanel=AlienPanel.Profile;pressed=-1;return;}
             if(ProfileCookies.Contains(pointer)){cookieHelp=true;return;}
 #if UNITY_EDITOR || UNITY_IOS
-            if(ProfileTopUp.Contains(pointer)){OpenSeeds(false);return;}
+            if(new Rect(221,92,185,45).Contains(pointer)){OpenSeeds(false);return;}
 #endif
             if(Hit(28,713,185,58)){CloseProfile();return;}
             if(Hit(296,152,110,54))draft=RandomNick();
