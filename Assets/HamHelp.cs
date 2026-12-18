@@ -4,9 +4,9 @@ public partial class HamGame {
     int helpTab;
     const string FeedbackEmail="whwjdgns1130@gmail.com";
     Rect HelpControl(int i)=>i switch {
-        3=>new Rect(31,688,130,58),
-        4=>new Rect(169,688,250,58),
-        _=>new Rect(30+i*132,125,126,52)
+        4=>new Rect(31,688,130,58),
+        5=>new Rect(169,688,250,58),
+        _=>new Rect(30+i*99,125,93,52)
     };
     bool feedbackOpen;
     float copiedUntil;
@@ -36,14 +36,14 @@ public partial class HamGame {
         }
         if(Input.GetKeyDown(KeyCode.Escape)){pressed=-1;page=Page.Home;return;}
         int hit=-1;
-        for(int i=0;i<5;i++)if(HelpControl(i).Contains(pointer))hit=i;
+        for(int i=0;i<6;i++)if(HelpControl(i).Contains(pointer))hit=i;
         if(Input.GetMouseButtonDown(0))pressed=hit;
         if(!Input.GetMouseButtonUp(0))return;
         int choice=pressed;pressed=-1;
         if(choice<0||choice!=hit)return;
         Sound("Tap",.34f);
-        if(choice==3){page=Page.Home;return;}
-        if(choice==4){feedbackOpen=true;copiedUntil=0;return;}
+        if(choice==4){page=Page.Home;return;}
+        if(choice==5){feedbackOpen=true;copiedUntil=0;return;}
         helpTab=choice;
         if(helpTab==2)LoadRoomArt();
     }
@@ -51,17 +51,38 @@ public partial class HamGame {
         Box(14,39,422,728,OutlineColor,34);
         Box(17,42,416,722,PanelColor,31);
         Label(40,54,370,57,L("햄찌 도움말","Hamster Guide","ハムちゃんガイド"),28,InkColor);
-        for(int i=0;i<5;i++){
+        for(int i=0;i<6;i++){
             var r=HelpControl(i);
             string caption=i==0?L("게임 방법","How to play","遊び方"):
-                i==1?L("맵 해금","Maps","マップ解放"):i==2?RoomTitle:i==3?TBack:
+                i==1?L("맵 해금","Maps","マップ解放"):i==2?RoomTitle:i==3?CookieTitle:i==4?TBack:
                 L("개발자에게 메일 보내기","Email the developer","開発者にメールを送る");
-            Chip(r.x,r.y,r.width,r.height,caption,i==helpTab||i==4);
+            Chip(r.x,r.y,r.width,r.height,caption,i==helpTab||i==5);
         }
         if(helpTab==0)PlayGuide();
         else if(helpTab==1)MapGuide();
-        else RoomGuide();
+        else if(helpTab==2)RoomGuide();
+        else CookieGuide();
         if(feedbackOpen)DrawFeedback();
+    }
+    void CookieGuide(){
+        CookieIcon(100,228,26);
+        Label(136,202,240,52,CookieTitle+"   "+cookies.ToString("N0"),22,InkColor);
+        void Reward(int y,string text,int amount){
+            Box(31,y,388,44,CardColor,16);
+            Label(41,y,267,44,text,16,InkColor);
+            CookieIcon(329,y+22,14);
+            Label(348,y,63,44,"+"+amount,16,AccentColor);
+        }
+        Reward(260,L("첫 접속 선물","Welcome gift","初回プレゼント"),WelcomeCookies);
+        Reward(311,L("게임 종료 시 100점마다","Per 100 points at game over","ゲーム終了時に100点ごと"),1);
+        Reward(362,L("새 햄찌를 처음 해금할 때","Each newly unlocked hamster","新しいハムを解放したとき"),30);
+        Reward(413,L("맵별 히든 이벤트 첫 발견","First hidden event per map","各マップの隠しイベント初発見"),50);
+        Reward(464,L("우주 택배 · 하루 한 번","Space parcel · Once daily","宇宙便 · 1日1回"),ParcelReward);
+        Box(31,517,388,144,CardColor,20);
+        Label(43,525,364,34,L("햄찌 이름 바꾸기","Rename a hamster","ハムの名前を変更"),19,AccentColor);
+        Label(43,561,364,28,L("내 햄찌에서 친구를 골라 이름 변경을 눌러요.","Pick a hamster in your profile and tap Rename.","プロフィールでハムを選んで名前変更をタップ。"),15,InkColor);
+        Label(43,589,364,28,L("햄찌마다 처음은 무료, 그다음부터 100쿠키예요.","First rename per hamster is free, then 100 cookies.","各ハムの初回は無料、次から100クッキー。"),15,InkColor);
+        Label(43,617,364,28,L("기본 이름으로 돌아가는 건 언제나 무료예요.","Restoring the original name is always free.","元の名前に戻すのはいつでも無料だよ。"),15,InkColor);
     }
     void DrawFeedback(){
         Box(-600,-600,1800,2000,0x24162f,0,.56f);

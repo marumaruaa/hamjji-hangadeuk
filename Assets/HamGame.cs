@@ -25,21 +25,67 @@ public partial class HamGame:MonoBehaviour {
     Vector2 pointer;
     struct Pop {public float x,y,time;public string text;}
     List<Pop> pops=new List<Pop>();
-    void Start(){
-        Application.targetFrameRate=60;InitAudio();
+    // Each requested asset is one unit. A request only counts as complete after
+    // its resource has been assigned; reserve the last unit for village setup.
+    sealed class StartupAssets {
+        const int MaxInFlight=8;
+        readonly Queue<System.Action> waiting=new();
+        readonly List<(ResourceRequest request,System.Action<Object> assign)> pending=new();
+        int completed;
+        public void Add<T>(string path,System.Action<T> assign) where T:Object{
+            waiting.Enqueue(()=>pending.Add((Resources.LoadAsync<T>(path),obj=>{
+                if(!obj)Debug.LogError("Missing startup resource: "+path);
+                assign((T)obj);
+            })));
+        }
+        public bool Poll(out float fraction){
+            float partialProgress=0;
+            for(int i=pending.Count-1;i>=0;i--){
+                var job=pending[i];
+                if(!job.request.isDone){partialProgress+=job.request.progress;continue;}
+                job.assign(job.request.asset);
+                pending.RemoveAt(i);
+                completed++;
+            }
+            // Limit concurrent loads so texture uploads don't monopolize a frame.
+            while(waiting.Count>0&&pending.Count<MaxInFlight)waiting.Dequeue()();
+            fraction=(completed+partialProgress)/(completed+pending.Count+waiting.Count+1);
+            return pending.Count==0;
+        }
+    }
+    System.Collections.IEnumerator Start(){
+        Application.targetFrameRate=60;
+        InitLanguage();
         title=Resources.Load<Texture2D>("Title");
         soccer=Resources.Load<Texture2D>("Soccer");
+        best=PlayerPrefs.GetInt("best.v2");
+        var assets=new StartupAssets();
+        InitMaps(assets);
         for(int i=0;i<=Bowl.Seed;i++)
-            for(int pose=0;pose<(i==Bowl.Seed?1:art.GetLength(1));pose++)
-                art[i,pose]=Resources.Load<Texture2D>("h"+i+(pose==0?"":((Bowl.Ball.Face)pose).ToString()));
-        foreach(int i in new[]{0,1,2,3,4,5,7,8,9})
-            gestures[i]=Resources.Load<Texture2D>("gesture"+i);
-        InitLanguage();
-        InitProfile();best=PlayerPrefs.GetInt("best.v2");
-        InitMaps();
+            for(int pose=0;pose<(i==Bowl.Seed?1:art.GetLength(1));pose++){
+                int id=i,index=pose;
+                var face=(Bowl.Ball.Face)pose;
+                string path="h"+i+(pose==0?"":face.ToString());
+                bool welcome=i==Bowl.Seed||(i==0&&pose<=2)||
+                    (i<=5&&(face==Bowl.Ball.Face.Open||face==Bowl.Ball.Face.Happy));
+                if(welcome)art[i,pose]=Resources.Load<Texture2D>(path);
+                else assets.Add<Texture2D>(path,t=>art[id,index]=t);
+            }
+        foreach(int id in new[]{0,1,2,3,4,5,7,8,9})
+            assets.Add<Texture2D>("gesture"+id,t=>gestures[id]=t);
+        InitAudio(assets);
+        PrepareLobby(assets);
+        assets.Poll(out loadFraction);
+        yield return null;
+        // Local data is sufficient to enter the lobby. Sync continues independently.
+        InitProfile();InitCookies();LoadAlien();
         guide=PlayerPrefs.GetInt("guide",1)!=0;
         points=PlayerPrefs.GetInt("points",1)!=0;
-        StartCoroutine(PrepareLobby());
+        while(!assets.Poll(out loadFraction))yield return null;
+        EnsureVillage();
+        loadFraction=1;
+        yield return null;
+        loadingLobby=false;
     }
     void ResetGame(){
         page=Page.Play;
@@ -65,7 +111,7 @@ public partial class HamGame:MonoBehaviour {
 #endif
     }
     void OnApplicationPause(bool sleep){
-        if(sleep){pressed=-1;paused=game!=null;aim=false;PlayerPrefs.Save();}
+        if(sleep){CancelAlienDrag();pressed=-1;paused=game!=null;aim=false;PlayerPrefs.Save();}
     }
     void Home(){
 #if UNITY_EDITOR
@@ -100,6 +146,7 @@ public partial class HamGame:MonoBehaviour {
                 else if(choice==5){helpTab=0;page=Page.Help;}
                 else if(choice==6)ShowRanks();
                 else if(choice==8)picnicGuide=true;
+                else if(choice==9)cookieHelp=true;
 #if UNITY_EDITOR || UNITY_IOS
                 else if(choice==7)OpenSeeds(false);
 #endif
@@ -170,7 +217,7 @@ public partial class HamGame:MonoBehaviour {
 #endif
     void Update(){
 #if UNITY_IOS && !UNITY_EDITOR
-        PollSeeds();
+        if(!loadingLobby)PollSeeds();
 #endif
         var area=Screen.safeArea;
         scale=Mathf.Min(area.width/450,area.height/800);
@@ -179,14 +226,19 @@ public partial class HamGame:MonoBehaviour {
         left=area.center.x-225*scale;top=Screen.height-area.center.y-400*scale;
         pointer=new Vector2((Input.mousePosition.x-left)/scale,(Screen.height-Input.mousePosition.y-top)/scale);
         if(loadingLobby)return;
+        if(welcomeNaming){WelcomeNameInput();return;}
+        if(giftPending){GiftInput();return;}
+        if(alienPanel!=AlienPanel.None){AlienInput();return;}
+        if(cookieHelp||petNaming){CookieInput();return;}
         if(policyOpen){PolicyInput();return;}
 #if UNITY_EDITOR || UNITY_IOS
         if(seedDialog){SeedInput();return;}
 #endif
 #if UNITY_EDITOR
+        if(DevResetInput())return;
         if(Input.GetKeyDown(KeyCode.F4))ToggleHamsterPreview();
         if(ranks&&room!=null&&Input.GetKeyDown(KeyCode.F5)){
-            if(Camp||Ocean||SpaceMap)room.StartRoomEvent();
+            if(Camp||Ocean||SpaceMap)PreviewRoomEvent();
             else if(Garden)room.ShakeTree(225,true);
         }
         if(Input.GetKeyDown(KeyCode.F3))
@@ -222,7 +274,7 @@ public partial class HamGame:MonoBehaviour {
             game.seedReady=current==Bowl.Seed;
             while(clock>=Bowl.Tick){game.Step();clock-=Bowl.Tick;}
         }
-        if(game.Over){Sound("Over");if(!Practice)FinishRank();}
+        if(game.Over){Sound("Over");if(!Practice){GiveCookies(game.score/100);FinishRank();}}
         pops.RemoveAll(p=>Time.time-p.time>.8f);
 #if UNITY_EDITOR
         if(testing&&StageInput())return;
@@ -401,8 +453,9 @@ public partial class HamGame:MonoBehaviour {
             Button(5,L("개인정보처리방침","Privacy Policy","プライバシーポリシー"));
             Button(6,TBack,true);
         }else{
-            Label(50,216,350,52,game.Over?TFull:TPause,25);
-            Label(50,263,350,35,ScoreText(game.score.ToString("N0")),21,berry);
+            Label(50,214,350,40,game.Over?TFull:TPause,25);
+            if(game.Over&&!Practice){CookieIcon(192,291,12);Label(208,276,76,30,"+"+(game.score/100),16,brown);}
+            Label(50,game.Over&&!Practice?246:263,350,35,ScoreText(game.score.ToString("N0")),21,berry);
             Button(0,game.Over?TAgain:TContinue,true);
             Button(1,game.Over?TRanks:TSettings);Button(2,THome);
             if(!game.Over)Button(3,TRestart);
@@ -411,6 +464,32 @@ public partial class HamGame:MonoBehaviour {
     }
     void OnGUI(){
         if(scale<=0)return;
+#if UNITY_EDITOR
+        if(resetOpen){
+            if(Event.current.type==EventType.Repaint){
+                GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
+                DrawDevReset();
+            }
+            return;
+        }
+#endif
+        if(!loadingLobby&&welcomeNaming){
+            GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
+            DrawWelcomeName();
+            return;
+        }
+        if(!loadingLobby&&giftPending){
+            if(Event.current.type==EventType.Repaint){
+                GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
+                DrawWelcomeGift();
+            }
+            return;
+        }
+        if(alienPanel!=AlienPanel.None){
+            GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
+            DrawAlienPanel();return;
+        }
+        if(cookieHelp||petNaming){GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));DrawCookiePanel();return;}
         if(Event.current.type!=EventType.Repaint){
             if(ranks&&editing&&introId<0&&!renaming&&!choosingRename&&room==null){GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));NameField();}
             return;
@@ -426,7 +505,8 @@ public partial class HamGame:MonoBehaviour {
 #endif
             return;
         }
-        if(SpaceMap){GUI.DrawTexture(FullScreenRect,spaceSky,ScaleMode.ScaleAndCrop);SpaceStars(0);}
+        if(CurrentMap==Theme.Upcoming)DrawUpcomingSky();
+        else if(SpaceMap){GUI.DrawTexture(FullScreenRect,spaceSky,ScaleMode.ScaleAndCrop);SpaceStars(0);}
         else if(Ocean){
             GUI.DrawTexture(FullScreenRect,oceanSky,ScaleMode.ScaleAndCrop);
             if(game==null&&!ranks)OceanLife(false);
@@ -440,7 +520,7 @@ public partial class HamGame:MonoBehaviour {
         if(ranks){DrawRanks();return;}
         if(page==Page.Help){DrawHelp();return;}
         if(game==null){
-            if(page==Page.Maps){DrawWelcome();DrawMaps();}
+            if(page==Page.Maps)DrawMaps();
             else if(page!=Page.Home)Dialog();
             return;
         }
@@ -499,7 +579,8 @@ public partial class HamGame:MonoBehaviour {
         if(testing){
             float half=14+current*.72f;
             Box(StageX(current)-half,724,2*half,56,0xffdaa3,16);
-            Label(8,4-2*extraY,90,46,TTest,13,berry);
+            Box(8,6-2*extraY,94,40,PanelColor,18);
+            Label(8,6-2*extraY,94,40,L("초기화 F6","Reset F6","リセット F6"),14,AccentColor);
         }
 #endif
         if(count==0){

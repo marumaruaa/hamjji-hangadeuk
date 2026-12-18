@@ -10,27 +10,34 @@ public partial class HamGame {
     Texture2D villageArt,lobbyMapIcon,lobbySettingsIcon,lobbyExitIcon;
     Texture2D lobbyCrownIcon,lobbyHelpIcon;
 
-    System.Collections.IEnumerator PrepareLobby(){
-        lobbyMapIcon=Resources.Load<Texture2D>("LobbyMap");
-        lobbySettingsIcon=Resources.Load<Texture2D>("LobbySettings");
-        lobbyExitIcon=Resources.Load<Texture2D>("LobbyExit");
-        lobbyCrownIcon=Resources.Load<Texture2D>("LobbyCrown");
-        lobbyHelpIcon=Resources.Load<Texture2D>("LobbyHelp");
-        var walk=Resources.LoadAsync<Texture2D>("RoomWalk");
-        float start=Time.realtimeSinceStartup;
-        do{
-            loadFraction=Mathf.Min(walk.isDone?1:walk.progress, (Time.realtimeSinceStartup-start)/1.35f);
-            yield return null;
-        }while(loadFraction<1);
-        roomWalk=(Texture2D)walk.asset;
-        EnsureVillage();
-        loadingLobby=false;
+    string RoomPath=>SpaceMap?"SpaceRoom":Ocean?"OceanRoom":Camp?"CampRoom":Garden?"GardenRoom":"HamRoom";
+    void PrepareLobby(StartupAssets assets){
+        for(int n=0;n<spaceGuests.Length;n++){
+            int id=n;
+            assets.Add<Texture2D>("SpaceGuest"+id,t=>spaceGuests[id]=t);
+        }
+        assets.Add<Texture2D>("AlienHam",t=>alienOpen=t);
+        assets.Add<Texture2D>("AlienHamBlink",t=>alienBlink=t);
+        assets.Add<Texture2D>("AlienHamHappy",t=>alienHappy=t);
+        assets.Add<Texture2D>("LobbyMap",t=>lobbyMapIcon=t);
+        assets.Add<Texture2D>("LobbySettings",t=>lobbySettingsIcon=t);
+        assets.Add<Texture2D>("LobbyExit",t=>lobbyExitIcon=t);
+        assets.Add<Texture2D>("LobbyCrown",t=>lobbyCrownIcon=t);
+        assets.Add<Texture2D>("LobbyHelp",t=>lobbyHelpIcon=t);
+        assets.Add<Texture2D>("RoomWalk",t=>roomWalk=t);
+        assets.Add<Texture2D>(RoomPath,t=>roomArt=t);
+        if(Garden){
+            assets.Add<Texture2D>("PicnicDuck",t=>picnicDuck=t);
+            assets.Add<Texture2D>("PicnicSwing",t=>picnicSwing=t);
+            assets.Add<Texture2D>("PicnicFlower",t=>picnicFlower=t);
+        }
+        if(Ocean)assets.Add<Texture2D>("OceanWhale",t=>whale=t);
     }
     void EnsureVillage(){
         if(village!=null&&villageMap==CurrentMap&&villageMask==VisibleMask&&roomArt==villageArt)return;
         if(village==null||villageMap!=CurrentMap)ResetPicnicGuide();
-        villageMap=CurrentMap;villageMask=VisibleMask;
-        LoadRoomArt();
+        CancelAlienDrag();villageMap=CurrentMap;villageMask=VisibleMask;
+        if(village!=null||!roomArt)LoadRoomArt();
         villageArt=roomArt;
         village=new RoomLife(villageMask,System.Environment.TickCount);
         village.SetActivities(Garden,Camp,Ocean,SpaceMap);
@@ -46,7 +53,8 @@ public partial class HamGame {
             4=>new Rect(362,bottom,72,68),
             5=>new Rect(387,y+61,44,44),
             6=>new Rect(19,y+61,44,44),
-            8 when CurrentMap!=Theme.Home=>new Rect(87,y+61,276,44),
+            8 when CurrentMap!=Theme.Home=>new Rect(199,y+61,180,44),
+            9=>new Rect(71,y+61,121,44),
 #if UNITY_EDITOR || UNITY_IOS
             7=>new Rect(201,y,170,54),
 #endif
@@ -61,12 +69,12 @@ public partial class HamGame {
 #if UNITY_EDITOR
             if(Input.GetKeyDown(KeyCode.F5)){
                 if(Garden)room.ShakeTree(225,true);
-                else if(Camp||Ocean||SpaceMap)room.StartRoomEvent();
+                else if(Camp||Ocean||SpaceMap)PreviewRoomEvent();
             }
 #endif
-            room.Step(Mathf.Min(.05f,Time.deltaTime));
+            if(StepAlienRoom())return -2;
             int hit=-1;
-            for(int i=0;i<=8;i++)if(LobbyRect(i).Contains(pointer))hit=i;
+            for(int i=0;i<=9;i++)if(LobbyRect(i).Contains(pointer))hit=i;
             if(pressed>=0||Input.GetMouseButtonDown(0)&&hit>=0)return hit;
             if(room.eventTime>0){pressedPet=null;return -2;}
             bool up=Input.GetMouseButtonUp(0);
@@ -105,7 +113,8 @@ public partial class HamGame {
         EnsureVillage();
         room=village;
         try{DrawRoom(true);}finally{room=null;}
-        if(village.held!=null)return;
+        if(Time.unscaledTime<cookieNotice)CookieToast();
+        if(village.held!=null||alienHeld)return;
         var r=LobbyTile(2);
         Pic(profile.icon,43,r.y+27,23);
         Label(70,r.y+3,110,26,profile.nick,17,InkColor);
@@ -124,12 +133,13 @@ public partial class HamGame {
         r=LobbyTile(5);
         GUI.DrawTexture(new Rect(r.center.x-16,r.center.y-16,32,32),lobbyHelpIcon);
         float nameY=LobbyRect(5).y+3;
-        Box(87,nameY+3,276,38,OutlineColor,19);
-        Box(87,nameY,276,38,PanelColor,19);
-        Label(116,nameY,218,38,MapName(CurrentMap),18,InkColor);
+        DrawCookies(LobbyRect(9));
+        Box(199,nameY+3,180,38,OutlineColor,19);
+        Box(199,nameY,180,38,PanelColor,19);
+        Label(204,nameY,CurrentMap==Theme.Home?170:138,38,MapName(CurrentMap),16,InkColor);
         if(CurrentMap!=Theme.Home){
-            Box(329,nameY+6,26,26,SoftColor,13);
-            Label(329,nameY+5,26,26,"i",17,InkColor);
+            Box(346,nameY+6,26,26,SoftColor,13);
+            Label(346,nameY+5,26,26,"i",17,InkColor);
         }
         r=LobbyTile(0);
         Label(151,r.y,169,66,TPlay,29,ActionInk);
@@ -153,7 +163,7 @@ public partial class HamGame {
     float RoomTop=>Mathf.Max(86,120+RoomHeaderOffset);
     string RoomTitle=>L("햄찌의 하루","Hammy House","ハムの一日");
     void LoadRoomArt(){
-        roomArt=Resources.Load<Texture2D>(SpaceMap?"SpaceRoom":Ocean?"OceanRoom":Camp?"CampRoom":Garden?"GardenRoom":"HamRoom");
+        roomArt=Resources.Load<Texture2D>(RoomPath);
         if(Garden)LoadPicnicArt();
         if(Ocean&&!whale)whale=Resources.Load<Texture2D>("OceanWhale");
         if(room!=null){pressedPet=null;room.SetActivities(Garden,Camp,Ocean,SpaceMap);ResetPicnicGuide();}
@@ -169,11 +179,11 @@ public partial class HamGame {
     void RoomInput(){
         bool tap=Input.GetMouseButtonUp(0);
         if((Garden||Camp||Ocean||SpaceMap)&&PicnicGuideInput(tap))return;
-        if(Input.GetKeyDown(KeyCode.Escape)||(tap&&room.held==null&&pressedPet==null&&new Rect(12,17+RoomHeaderOffset,100,54).Contains(pointer))){
-            room=null;pressedPet=null;Sound("Tap");return;
+        if(Input.GetKeyDown(KeyCode.Escape)||(tap&&!alienTouched&&room.held==null&&pressedPet==null&&new Rect(12,17+RoomHeaderOffset,100,54).Contains(pointer))){
+            CancelAlienDrag();room=null;pressedPet=null;Sound("Tap");return;
         }
         bool watching=room.eventTime>0;
-        room.Step(Mathf.Min(.05f,Time.deltaTime));
+        if(StepAlienRoom())return;
         if(watching||room.eventTime>0){pressedPet=null;return;}
         if((Garden||Camp||Ocean||SpaceMap)&&PicnicInput(tap))return;
         if(tap&&room.Tap(pointer.x,pointer.y-RoomTop))
@@ -313,10 +323,10 @@ public partial class HamGame {
     string HomeWords()=>room.line switch {
         RoomLife.Line.Squeak=>L("찍찍!","Squeak!","ちゅっちゅ！"),
         RoomLife.Line.Chirp=>L("뽀짝뽀짝~","Pitter-pat!","とことこ♪"),
-        RoomLife.Line.Hello=>L("찍! 안녕!","Hi there!","やっほー！"),
+        RoomLife.Line.Hello=>L("집사님, 안녕!","Hi, "+profile.nick+"!",profile.nick+"さん、やっほー！"),
         RoomLife.Line.Tickles=>L("간지러워!","That tickles!","くすぐったい！"),
         RoomLife.Line.Again=>L("한 번 더!","Again!","もう一回！"),
-        RoomLife.Line.Play=>L("같이 놀자!","Let's play!","遊ぼうよ！"),
+        RoomLife.Line.Play=>L(profile.nick+" 집사님, 놀아요!","Let's play, "+profile.nick+"!",profile.nick+"さん、遊ぼう！"),
         RoomLife.Line.Friend=>L("반가워, 찍!","Hi, buddy!","会えたね！"),
         RoomLife.Line.Share=>L("하나 줄게!","For you!","どうぞ！"),
         RoomLife.Line.Awake=>L("으응… 아침이야?","Morning…?","もう朝…？"),
@@ -427,7 +437,9 @@ public partial class HamGame {
         foreach(var pet in room.pets)if(room.eventTime<=0&&pet!=room.held&&pet.heart>0)
             RoomHeart(pet.x+(pet==room.speaker?pet.radius:0),RoomTop+pet.y-pet.lift-pet.radius-12,pet.heart);
         if(Camp&&room.eventTime<=0)DrawFireflies();
-        if(room.held==null)DrawSpeech();
+        if(SpaceMap&&room.eventTime>0&&HasAlien)DrawSkyGuests();
+        else if(room.held==null&&!AlienTalking&&!alienHeld)DrawSpeech();
+        if(HasAlien&&!(SpaceMap&&room.eventTime>0))DrawAlienFriend();
         if(lobbyView){
             if(room.held!=null){
                 Box(14,699,422,86,CardColor,22);

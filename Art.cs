@@ -209,7 +209,70 @@ class Art {
         sheet.Save("Assets/Resources/RoomWalk.png",ImageFormat.Png);
     }
  }
+ static void DrawVisitor(string pose,string tint=null){
+    const string mint="82e4c5",eye="342539";
+    foreach(int d in new[]{-1,1}){
+        L(64+d*20,34,64+d*32,10,ink,4);
+        E(64+d*32,11,8,8,"ffd15e",3.6f);
+        E(62+d*32,9,2.6f,2.6f,"fffad9");
+        E(64+d*15,116,10,7,"9b8cde",3.5f);
+    }
+    E(64,96,26,22,"aa99ec",4);
+    E(64,88,29,11,"f8f0ff",3.5f);
+    E(64,104,6,6,"ffda60",2.5f);
+    foreach(int d in new[]{-1,1})E(64+d*28,98,8,8,tint??mint,3.5f);
+    using(var path=new GraphicsPath()){
+        path.AddBezier(64,19,96,19,115,34,115,54);
+        path.AddBezier(115,54,115,75,87,90,64,90);
+        path.AddBezier(64,90,41,90,13,75,13,54);
+        path.AddBezier(13,54,13,34,32,19,64,19);
+        path.CloseFigure();
+        using(var fill=new LinearGradientBrush(new Point(64,18),new Point(64,92),tint==null?C("b4f7d0"):ControlPaintLight(C(tint)),C(tint??mint)))g.FillPath(fill,path);
+        using(var line=new Pen(C(ink),4))g.DrawPath(line,path);
+    }
+    E(47,29,5,2.6f,"eaffef");E(57,27,2,2,"eaffef");
+    foreach(int d in new[]{-1,1}){
+        int x=64+d*25;
+        E(64+d*34,68,8,4,pink);
+        if(pose=="Happy"){
+            L(x+d*7,46,x-d*5,53,eye,4.5f);
+            L(x-d*5,53,x+d*7,59,eye,4.5f);
+        }else if(pose=="Blink"){
+            L(x-8,54,x,57,eye,4);L(x,57,x+8,54,eye,4);
+        }else{
+            var state=g.Save();
+            g.TranslateTransform(x,53);g.RotateTransform(25*d);
+            E(0,0,9,13,eye);E(-2,-5,3.5f,3.5f,"ffffff");E(3,5,1.7f,1.7f,"b9eaff");
+            g.Restore(state);
+        }
+    }
+    using(var smile=new Pen(C(ink),3.5f)){
+        smile.StartCap=smile.EndCap=LineCap.Round;
+        g.DrawBezier(smile,58,65,60,71,68,71,70,65);
+    }
+ }
+ static void AlienCast(){
+    string[] hues={"ff99b6","ffda6e","82caff"};
+    for(int i=0;i<hues.Length;i++){
+        using(var bmp=new Bitmap(192,192))
+        using(var canvas=Graphics.FromImage(bmp)){
+            g=canvas;g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(1.5f,1.5f);
+            DrawVisitor(i==1?"Happy":"",hues[i]);
+            bmp.Save("Assets/Resources/SpaceGuest"+i+".png",ImageFormat.Png);
+        }
+    }
+    foreach(string pose in new[]{"","Blink","Happy"}){
+        using(var bmp=new Bitmap(384,384))
+        using(var canvas=Graphics.FromImage(bmp)){
+            g=canvas;g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(3,3);
+            DrawVisitor(pose);
+            bmp.Save("Assets/Resources/AlienHam"+pose+".png",ImageFormat.Png);
+        }
+    }
+ }
  static void Main(string[] args){
+ if(args.Length>0&&args[0]=="alien"){AlienCast();return;}
+ if(args.Length==0||args[0]=="cast")AlienCast();
  if(args.Length>0&&args[0]=="walk"){WalkSheet();return;}
  if(args.Length>0&&args[0]=="motion"){Motion();return;}
  bool cryOnly=args.Length>0 && args[0]=="cry";

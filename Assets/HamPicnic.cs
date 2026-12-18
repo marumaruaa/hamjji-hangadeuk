@@ -45,7 +45,7 @@ public partial class HamGame {
                 L("반짝이는 별을 건네줘요.","Watch them share a twinkling star.","きらきら星を贈るよ。"));
             Row(511,L("히든 이벤트 · 외계 손님","Hidden event · Alien guest","隠しイベント・宇宙のお客さん"),
                 L("가끔 하늘에 비행접시가 나타나요.","Sometimes a flying saucer visits.","ときどき空に円盤が現れるよ。"),
-                L("햄찌들이 다 같이 떠오르는 걸 봐요!","Watch everyone float together!","みんなが一緒に浮かぶよ！"));
+                L("손님에게 이름을 지어 주면 어디든 함께해요!","Name your guest to travel together!","名前をつけるとどこでも一緒だよ！"));
         }else if(Ocean){
             Row(157,L("조개 궁전","Shell palace","貝のお城"),
                 L("길게 눌러 큰 조개로 옮기면 진주 왕관!","Hold and drag to the big shell for a crown.","長押しで大きな貝に運ぶと王冠が！"),

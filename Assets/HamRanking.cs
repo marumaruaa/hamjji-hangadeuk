@@ -51,8 +51,79 @@ public partial class HamGame {
         if(JP)return new[]{"もち","ふわ","ころ","ぷに","まる"}[a]+new[]{"ハム","まめ","もち","プリン","りす"}[b]+n;
         return new[]{"말랑","포근","동글","통통","반짝"}[a]+new[]{"찹쌀","인절미",THam,"콩떡","모찌"}[b]+n;
     }
+    const string WelcomeDone="ham.welcomeDone";
+    bool welcomeNaming;
+    string welcomeNick;
+    Rect RollName=>new Rect(329,381,60,60);
+    Rect JoinGame=>new Rect(76,542,298,64);
+    void BeginWelcomeName(){
+        welcomeNaming=true;pressed=-1;
+        PlayerPrefs.SetInt(WelcomeDone,0);
+        RollWelcomeName();
+    }
+    void RollWelcomeName(){
+        for(int i=0;i<16;i++){
+            string candidate=RandomNick();
+            if(candidate!=welcomeNick&&Valid(candidate)){welcomeNick=candidate;return;}
+        }
+        welcomeNick=welcomeNick=="Ham1234"?"Ham5678":"Ham1234";
+    }
+    void WelcomeNameInput(){
+        int hit=RollName.Contains(pointer)?0:JoinGame.Contains(pointer)?1:-1;
+        if(Input.GetMouseButtonDown(0))pressed=hit;
+        if(!Input.GetMouseButtonUp(0))return;
+        int choice=pressed;pressed=-1;
+        if(choice<0||choice!=hit)return;
+        if(choice==0){RollWelcomeName();Sound("Tap",.34f);return;}
+        if(!Valid(welcomeNick))return;
+        PlayerPrefs.SetInt(WelcomeDone,1);
+        PlayerPrefs.SetInt("ham.nameSet",1);
+        welcomeNaming=false;
+        SaveProfile(welcomeNick,profile.icon);
+        Sound("Tap",.34f);
+    }
+    void DrawWelcomeName(){
+        bool paint=Event.current.type==EventType.Repaint;
+        if(paint){
+            var b=FullScreenRect;
+            Box(b.x,b.y,b.width,b.height,0xffe1b6);
+            for(float x=b.x;x<b.xMax;x+=48)Box(x,b.y,24,b.height,white,0,.22f);
+            for(float y=b.y;y<b.yMax;y+=48)Box(b.x,y,b.width,24,white,0,.22f);
+            Box(25,204,400,468,0xb27445,36,.24f);
+            Box(25,196,400,468,0xfff9ed,36);
+            Pic(0,225,185,73,0,Bowl.Ball.Face.Happy);
+            Glint(122,178,12);Glint(334,150,15);Glint(315,185,7);
+            Label(42,266,366,48,L("햄찌들이 기다리고 있었어요!","We've been waiting for you!","みんなで待ってたよ！"),23,apricotInk);
+            Label(42,315,366,42,L("집사님의 이름을 알려주세요!","What should we call you?","飼い主さんの名前を教えてね！"),18,brown);
+            Box(61,381,256,60,0xe3ac79,18);Box(63,383,252,56,white,16);
+            var die=RollName;
+            if(pressed==0)die.y+=3;
+            Box(die.x,die.y,60,60,apricot,18);
+            Box(die.x+12,die.y+12,36,36,white,10);
+            for(int i=-1;i<=1;i++){
+                Box(die.x+27+i*9,die.y+27+i*9,6,6,apricotInk,3);
+                if(i!=0)Box(die.x+27+i*9,die.y+27-i*9,6,6,apricotInk,3);
+            }
+        }
+        var style=new GUIStyle{font=nameFont,fontSize=21,alignment=TextAnchor.MiddleCenter};
+        style.normal.textColor=style.hover.textColor=style.focused.textColor=style.active.textColor=C(apricotInk);
+        welcomeNick=GUI.TextField(new Rect(67,384,244,54),welcomeNick,10,style);
+        if(!paint)return;
+        var result=names.Check(welcomeNick);
+        bool valid=result==NicknameFilter.Result.Allowed;
+        Label(46,450,358,36,result==NicknameFilter.Result.Blocked?
+            L("다른 이름을 골라 주세요","Please choose another name.","別の名前を選んでね。"):THint,15,valid?brown:berry);
+        Label(46,485,358,32,L("랭킹에 공개되는 닉네임이에요","This name appears on the leaderboard.","ランキングに表示される名前です。"),14,0x86624c);
+        var join=JoinGame;
+        if(pressed==1&&valid)join.y+=3;
+        Box(join.x,join.y+4,join.width,join.height,valid?apricotShadow:0xd4c6b9u,26);
+        Box(join.x,join.y,join.width,join.height,valid?apricot:0xeee4dau,26);
+        Label(join.x,join.y,join.width,join.height,L("함께하기","Let's go!","はじめる"),23,valid?apricotInk:0x8e7b70u);
+    }
     void InitProfile(){
         names=new NicknameFilter(Resources.Load<TextAsset>("NicknameRules").text);
+        // A saved nickname predating onboarding counts as an existing profile.
+        welcomeNaming=PlayerPrefs.GetInt(WelcomeDone,PlayerPrefs.HasKey("ham.nick")?1:0)==0;
         if(!PlayerPrefs.HasKey("ham.nameSet")){
             PlayerPrefs.SetInt("ham.nameSet",PlayerPrefs.HasKey("ham.nick")?1:0);
         }
@@ -60,8 +131,9 @@ public partial class HamGame {
         profile.mask=PlayerPrefs.GetInt("ham.mask",1)|1;
         profile.icon=PlayerPrefs.GetInt("ham.icon",0);
         CheckExistingName();
+        if(welcomeNaming)BeginWelcomeName();
         SaveLocal();
-        if(Linked)queue=Sync(queue);
+        if(!welcomeNaming&&Linked)queue=Sync(queue);
     }
     bool Linked=>!string.IsNullOrEmpty(Application.cloudProjectId);
     void SaveLocal(){
@@ -71,7 +143,7 @@ public partial class HamGame {
         PlayerPrefs.Save();
     }
     void Unlock(int level){
-        if(level<=10&&(profile.mask&(1<<level))==0){profile.mask|=1<<level;SaveLocal();}
+        if(level<=10&&(profile.mask&(1<<level))==0){profile.mask|=1<<level;GiveCookies(30);SaveLocal();}
     }
     async Task Login(){
         if(UnityServices.State!=ServicesInitializationState.Initialized)await UnityServices.InitializeAsync();
@@ -88,8 +160,16 @@ public partial class HamGame {
         try{
             var p=await Call(PlayerPrefs.GetInt("ham.dirty")==1?"save":"load");
             if(!this||p==null||string.IsNullOrEmpty(p.nick))return;
-            profile.mask|=p.mask;
-            if(PlayerPrefs.GetInt("ham.dirty")==0){profile.nick=p.nick;profile.icon=p.icon;}
+            bool useCloudPets=true;
+#if UNITY_EDITOR
+            // Read after the await so a reset during login also takes effect.
+            useCloudPets=!localPetReset;
+#endif
+            if(useCloudPets)profile.mask|=p.mask;
+            if(PlayerPrefs.GetInt("ham.dirty")==0){
+                profile.nick=p.nick;
+                if(useCloudPets)profile.icon=p.icon;
+            }
             CheckExistingName();
             SaveLocal();
         }catch(System.Exception e){Debug.LogWarning("프로필 연결 실패 "+e.GetType().Name);}
@@ -162,6 +242,11 @@ public partial class HamGame {
     void DrawFriendTeaser(Rect r){
         Box(r.x,r.y,r.width,r.height,CardColor,18);
         float x=r.center.x,y=r.y;
+        if(HasAlien){
+            AlienArt(x,y+33,24,true);
+            Label(r.x+3,y+57,r.width-6,26,alienName,14,InkColor);
+            return;
+        }
         for(int side=-1;side<=1;side+=2)
             Box(x+side*14-7,y+7,14,14,AccentColor,7);
         Box(x-21,y+12,42,33,AccentColor,16);
@@ -196,6 +281,7 @@ public partial class HamGame {
     void IntroInput(){
         if(Input.GetKeyDown(KeyCode.Escape)||!HasIntro(introId)){introId=-1;return;}
         if(!Input.GetMouseButtonUp(0))return;
+        if(PetEdit.Contains(pointer)&&CanNamePet){petDraft=HamInfo(introId).name;petNaming=true;return;}
         if(IntroClose.Contains(pointer)||IntroPick.Contains(pointer)){
             if(IntroPick.Contains(pointer))selected=introId;
             introId=-1;Sound("Tap",.34f);return;
@@ -290,7 +376,8 @@ public partial class HamGame {
         Box(138,121,174,174,CardColor,87);
         Pic(introId,225,208,72,0,face,0,introPet);
         if(tap<1){RoomHeart(286,159,1-tap);RoomHeart(161,176,1-tap);}
-        Label(73,295,304,42,HamInfo(introId).name,28,InkColor);
+        Label(73,295,CanNamePet?186:304,42,HamInfo(introId).name,23,InkColor);
+        if(CanNamePet)Key(PetEdit,L("이름 변경","Rename","名前変更"));
         Label(72,337,306,29,details.tags,16,AccentColor);
         Label(68,368,314,35,details.summary,16,InkColor);
         void Fact(float y,string title,string value){
@@ -318,6 +405,8 @@ public partial class HamGame {
         if(!Input.GetMouseButtonUp(0))return;
         bool Hit(int a,int b,int w,int h)=>new Rect(a,b,w,h).Contains(pointer);
         if(editing){
+            if(HasAlien&&Slot(IntroCount).Contains(pointer)){alienPanel=AlienPanel.Profile;pressed=-1;return;}
+            if(ProfileCookies.Contains(pointer)){cookieHelp=true;return;}
 #if UNITY_EDITOR || UNITY_IOS
             if(ProfileTopUp.Contains(pointer)){OpenSeeds(false);return;}
 #endif
@@ -372,7 +461,7 @@ public partial class HamGame {
         if(choosingRename){DrawRenameChoice();return;}
         if(renaming){DrawRename();return;}
         if(editing){
-            Label(0,29,450,52,TMyHam,28,InkColor);
+            Label(30,29,210,52,TMyHam,26,InkColor);DrawCookies(ProfileCookies);
         }else Label(0,29,450,49,TBoard,30,InkColor);
         Chip(28,713,185,58,editing?TCancel:loadingRanks?L("불러오는 중","Loading…","読み込み中"):TRefreshRanks);
         if(!editing)Chip(237,713,185,58,TBack,true);

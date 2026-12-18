@@ -29,11 +29,104 @@ public partial class HamGame {
         foreach(var p in room.pets)if(p.activity==RoomLife.Activity.Launch)return;
         GUI.DrawTexture(new Rect(329,RoomTop+100,74,93),spaceRocket);
     }
+    readonly Texture2D[] spaceGuests=new Texture2D[3];
+    const string ParcelDayKey="ham.space.parcelDay";
+    const int ParcelReward=30;
+    bool parcelPaid;
+#if UNITY_EDITOR
+    int skyPreview;
+    void PreviewRoomEvent(){
+        if(alienTouched||room.held!=null)return;
+        room.hasVisitor=HasAlien;
+        room.StartRoomEvent(true);
+        if(SpaceMap&&HasAlien)
+            room.skyEvent=(RoomLife.SkyEvent)(1+skyPreview++%4);
+    }
+#endif
+    static int ParcelDay(System.DateTime utc){
+        var date=utc.AddHours(9);
+        return date.Year*10000+date.Month*100+date.Day;
+    }
+    bool ParcelPreview{
+        get{
+#if UNITY_EDITOR
+            if(editorMap.HasValue||previewAllHamsters)return true;
+#endif
+            return room.previewEvent||Practice;
+        }
+    }
+    void OpenSpaceParcel(){
+        parcelPaid=false;
+        if(!HasAlien||ParcelPreview)return;
+        int day=ParcelDay(System.DateTime.UtcNow);
+        if(PlayerPrefs.GetInt(ParcelDayKey)>=day)return;
+        PlayerPrefs.SetInt(ParcelDayKey,day);
+        GiveCookies(ParcelReward);
+        parcelPaid=true;
+        Sound("Seed",.38f);
+    }
+    void DrawSkyGuests(){
+        float t=8-room.eventTime,fade=Mathf.SmoothStep(0,1,Mathf.Min(t,room.eventTime));
+        float rise=Mathf.SmoothStep(0,1,(Mathf.Min(t,room.eventTime)-.8f)/1.45f);
+        float x=alienPos.x,y=RoomTop+alienPos.y;
+        string line;
+        switch(room.skyEvent){
+            case RoomLife.SkyEvent.Guests:
+                line=t<3?L("어?! 우리 별 친구들이야!","My friends from home!","あっ！ぼくの星の友だちだ！"):
+                    L("지구인! 내 친구들을 소개할게!","Earthling, meet my friends!","地球人！友だちを紹介するね！");
+                for(int i=0;i<3;i++){
+                    float u=Mathf.SmoothStep(0,1,(Mathf.Min(t,room.eventTime)-1.5f-i*.22f)/1.1f);
+                    if(u<=0)continue;
+                    float gx=Mathf.Lerp(225,91+i*134+21*Mathf.Sin(t*3+i),u);
+                    float gy=RoomTop+Mathf.Lerp(111,207+i%2*102+16*Mathf.Sin(t*5+i),u);
+                    float r=28*u;
+                    GUI.DrawTexture(new Rect(gx-r,gy-r,r*2,r*2),spaceGuests[i]);
+                    if(u>.95f)RoomHeart(gx+21,gy-20,Mathf.Repeat(t+i*.34f,1.6f));
+                }
+                break;
+            case RoomLife.SkyEvent.Meteors:
+                line=L("별똥별이다! 얼른 소원 빌어!","Quick, make a wish!","流れ星だ！お願いしよう！");
+                y-=Mathf.Abs(Mathf.Sin(t*5))*38*fade;
+                break;
+            case RoomLife.SkyEvent.Gravity:
+                line=L("지구인, 우리 같이 날자!","Fly with me, Earthling!","地球人、一緒に飛ぼう！");
+                x+=25*Mathf.Sin(t*2)*rise;y-=Mathf.Min(76,alienPos.y-35)*rise;
+                break;
+            default:
+                line=t<3?L("고향에서 택배가 왔어!","A parcel from home!","故郷からお届け物だ！"):
+                    ParcelPreview?L("우주 택배 미리보기","Parcel preview","宇宙便のプレビュー"):
+                    parcelPaid?L("햄찌쿠키 +","Cookies +","クッキー +")+ParcelReward:
+                    L("오늘 선물은 받았어. 내일 또 만나!","Gift claimed. See you tomorrow!","今日は受け取ったよ。また明日！");
+                float py=RoomTop+Mathf.Lerp(-50,235,Mathf.SmoothStep(0,1,t/2.8f))+6*Mathf.Sin(t*3);
+                if(t<3)BalloonGift(225,py,1.45f*fade);
+                else{
+                    CookieIcon(225,py,35*fade);
+                    for(int i=0;i<8;i++)Glint(225+55*Mathf.Cos(t+i*.7854f),py+55*Mathf.Sin(t+i*.7854f),7*fade);
+                }
+                break;
+        }
+        AlienArt(x,y+4*Mathf.Sin(t*4),25,true);
+        if(t<.3f||room.eventTime<.4f)return;
+        Box(64,RoomTop+491,322,67,PanelColor,22);
+        Label(74,RoomTop+494,302,27,alienName,14,AccentColor);
+        Label(74,RoomTop+519,302,34,line,17,InkColor);
+    }
     void SpaceVisit(){
         float t=8-room.eventTime;
         float ease=Mathf.SmoothStep(0,1,Mathf.Min(t,room.eventTime)/1.7f);
         float x=Mathf.Lerp(t<4?363:87,225,ease),y=RoomTop+62+ease*38+6*Mathf.Sin(t*4);
         Box(0,RoomTop,450,600,0x1d124c,0,.53f*ease);
+        if(room.skyEvent==RoomLife.SkyEvent.Meteors){
+            for(int i=0;i<15;i++){
+                float u=Mathf.Repeat(t*(.32f+i%3*.09f)+i*.618f,1);
+                float sx=40+(i*137)%550-205*u,sy=RoomTop+12+u*354;
+                float alpha=ease*Mathf.Sin(u*Mathf.PI);
+                for(int j=1;j<10;j++)Box(sx+j*3,sy-j*5,5,6,0xffe6a6,3,alpha*(1-j*.1f));
+                Glint(sx,sy,(8+i%4)*alpha);
+            }
+            return;
+        }
+        if(room.skyEvent==RoomLife.SkyEvent.Gravity||room.skyEvent==RoomLife.SkyEvent.Parcel)return;
         var saved=GUI.color;
         GUI.color=new Color(1,1,1,ease);
         for(int j=0;j<24;j++){
@@ -42,11 +135,9 @@ public partial class HamGame {
         }
         Box(x-34,y-44,68,62,0xa4fbff,31);
         Box(x-28,y-38,56,53,0x4877ae,26);
-        Box(x-19,y-26,38,31,0x99ffa1,15);
-        for(int s=-1;s<=1;s+=2){
-            Box(x+s*9-3,y-17,6,9,0x392856,3);
-            Box(x+s*14-4,y-7,8,4,0xff95ba,2);
-        }
+        if(room.skyEvent==RoomLife.SkyEvent.Guests){
+            if(Mathf.Min(t,room.eventTime)<1.8f)GUI.DrawTexture(new Rect(x-20,y-34,40,40),spaceGuests[0]);
+        }else AlienArt(x,y-14,20,t>3&&t<4);
         Box(x-57,y+3,114,22,0x7567cb,11);
         Box(x-67,y-3,134,19,0xe4dfff,9);
         for(int j=-2;j<=2;j++)Box(x+j*23-5,y+1,10,10,Mathf.Sin(t*7+j)>0?0xff9cadu:0xffdc61u,5);
@@ -57,7 +148,15 @@ public partial class HamGame {
         if(room.eventTime>0){
             float t=8-room.eventTime;
             float lift=Mathf.SmoothStep(0,1,(Mathf.Min(t,room.eventTime)-1)/1.5f);
-            y=RoomTop+p.y-lift*(47+12*Mathf.Sin(t*4+p.id));
+            if(room.skyEvent==RoomLife.SkyEvent.Gravity){
+                x+=lift*30*Mathf.Sin(t*1.8f+p.id);
+                y=RoomTop+p.y-lift*Mathf.Min(p.y-43,98+29*Mathf.Sin(t*2+p.id));
+            }else if(room.skyEvent==RoomLife.SkyEvent.Meteors){
+                x+=lift*24*Mathf.Sin(t*3+p.id);
+                y-=lift*34*Mathf.Abs(Mathf.Sin(t*5+p.id));
+            }else if(room.skyEvent==RoomLife.SkyEvent.FirstVisit)
+                y=RoomTop+p.y-lift*(47+12*Mathf.Sin(t*4+p.id));
+            else y-=lift*12*Mathf.Abs(Mathf.Sin(t*4+p.id));
             Pic(p.id,x,y,r,12*Mathf.Sin(t*3+p.id),Bowl.Ball.Face.Happy);
             Glint(x+r*.7f,y-r,8*lift);
             return true;

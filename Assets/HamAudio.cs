@@ -12,25 +12,26 @@ public partial class HamGame {
         a.playOnAwake=false;a.spatialBlend=0;
         return a;
     }
-    AudioSource Music(string id){
+    AudioSource Music(StartupAssets assets,string id){
         var a=Source();
-        a.clip=Resources.Load<AudioClip>("Sound/"+id);
+        assets.Add<AudioClip>("Sound/"+id,clip=>a.clip=clip);
         a.volume=0;a.loop=true;
         return a;
     }
-    void InitAudio(){
+    void InitAudio(StartupAssets assets){
         if(!GetComponent<AudioListener>())gameObject.AddComponent<AudioListener>();
         musicVol=PlayerPrefs.GetInt("musicVol",50);
         soundVol=PlayerPrefs.GetInt("soundVol",60);
-        cafe=Music("Cafe");playing=Music("Play");springMusic=Music("Garden");
-        campMusic=Music("Camp");
-        oceanMusic=Music("Ocean");
-        spaceMusic=Music("Space");
+        cafe=Music(assets,"Cafe");playing=Music(assets,"Play");springMusic=Music(assets,"Garden");
+        campMusic=Music(assets,"Camp");
+        oceanMusic=Music(assets,"Ocean");
+        spaceMusic=Music(assets,"Space");
         for(int i=0;i<voices.Length;i++)voices[i]=Source();
         foreach(string id in new[]{"Tap","Drop","Land","Merge","Seed","Nibble","Squeak","Crown","Final","Over","Quack"})
-            sounds[id]=Resources.Load<AudioClip>("Sound/"+id);
+            assets.Add<AudioClip>("Sound/"+id,clip=>sounds[id]=clip);
     }
     void Fade(AudioSource a,float target){
+        if(!a||!a.clip)return;
         a.volume=Mathf.MoveTowards(a.volume,target,Time.unscaledDeltaTime*1.25f);
         if(a.volume>0&&!a.isPlaying)a.Play();
         if(a.volume==0&&a.isPlaying)a.Stop();

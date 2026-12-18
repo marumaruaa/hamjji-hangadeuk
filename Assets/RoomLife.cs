@@ -493,8 +493,15 @@ public sealed class RoomLife {
         float tx=Math.Max(89,Math.Min(361,x)),ty=Math.Max(280,Math.Min(520,y));
         InviteForest(tx-35,ty,Activity.Glow);Invite(tx+35,ty,Activity.Glow);
     }
-    public void StartRoomEvent(){
-        if((!camp&&!ocean&&!space)||held!=null||pets.Count==0)return;
+    public enum SkyEvent { FirstVisit, Guests, Meteors, Gravity, Parcel }
+    public SkyEvent skyEvent;
+    public bool hasVisitor,visitorHeld,previewEvent;
+    public static SkyEvent PickSkyEvent(int roll)=>roll<40?SkyEvent.Guests:
+        roll<70?SkyEvent.Meteors:roll<90?SkyEvent.Gravity:SkyEvent.Parcel;
+    public void StartRoomEvent(bool preview=false){
+        if((!camp&&!ocean&&!space)||held!=null||visitorHeld||pets.Count==0)return;
+        previewEvent=preview;
+        skyEvent=space&&hasVisitor?PickSkyEvent(chatter.Next(100)):SkyEvent.FirstVisit;
         eventTime=8;wish=chatter.Next(6);speaker=null;nextRain=Roll(60,110);
     }
     void EndRoomEvent(){eventTime=0;speaker=null;quiet=2;}

@@ -47,7 +47,7 @@ public partial class HamGame {
     bool pressedForCharge;
     float confirmAfter;
     Theme purchaseMap;
-    static readonly Rect SeedBalanceRect=new Rect(219,406,184,47);
+    static readonly Rect SeedBalanceRect=new Rect(219,96,184,47);
     static readonly Rect SeedCancel=new Rect(54,470,145,56);
     static readonly Rect SeedConfirm=new Rect(211,470,185,56);
 #if UNITY_EDITOR
@@ -165,7 +165,7 @@ public partial class HamGame {
         Box(r.center.x-2,r.center.y-10,4,20,ActionInk,2);
     }
     void DrawSeedBalance(uint accent,uint light){
-        Label(44,408,165,42,TMaps,20,accent);
+        Label(44,98,165,42,TMaps,20,accent);
         var r=SeedBalanceRect;
         Box(r.x,r.y,r.width,r.height,light,18);
         Pic(Bowl.Seed,r.x+22,r.y+23,13);

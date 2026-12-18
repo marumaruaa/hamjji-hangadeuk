@@ -35,8 +35,8 @@ public sealed class NicknameFilter {
         foreach(var word in prefix)if(s.StartsWith(word,StringComparison.Ordinal))return true;
         return false;
     }
-    public Result Check(string name){
-        if(name==null||!Regex.IsMatch(name,@"\A[가-힣ぁ-ゖァ-ヺー々一-鿿A-Za-z0-9]{2,10}\z"))return Result.Format;
+    public Result Check(string name,bool pet=false){
+        if(name==null||name.Length<(pet?1:2)||name.Length>(pet?8:10)||!Regex.IsMatch(name,@"\A[가-힣ぁ-ゖァ-ヺー々一-鿿A-Za-z0-9]+\z"))return Result.Format;
         string s=Fold(name);
         if(allow.Contains(s))return Result.Allowed;
         string stripped=Regex.Replace(s,"[0-9]","");

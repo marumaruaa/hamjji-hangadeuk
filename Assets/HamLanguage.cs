@@ -83,7 +83,8 @@ public partial class HamGame {
     string TRandom=>L("랜덤","Random","おまかせ");
     string THint=>L("한글 · 영어 · 일본어 · 숫자 2~10자","2–10 letters or numbers (KO, EN, JA)","韓国語・英語・日本語・数字で2〜10文字");
     string TLocked=>L("잠김","Locked","未解放");
-    (string name,string bio) HamInfo(int i)=>i switch {
+    (string name,string bio) HamInfo(int i){var info=DefaultHam(i);if(petNames[i]!=null)info.name=petNames[i];return info;}
+    (string name,string bio) DefaultHam(int i)=>i switch {
         0=>(L("새싹이","Sprout","ふたば"),L("기분이 좋으면 머리 위 새싹이 쫑긋해요.","That little sprout perks up with joy.","うれしいと頭の芽がピンと立つよ。")),
         1=>(L("쫑긋이","Pip","ぴょこ"),L("긴 귀로 씨앗 봉지 소리를 제일 먼저 들어요.","First to hear the seed bag rustle.","長い耳で種の袋の音に真っ先に気づくよ。")),
         2=>(L("찡긋이","Wink","ウィンク"),L("윙크를 하면 장난칠 준비가 끝났다는 뜻이에요.","A wink means a prank is coming!","ウィンクはいたずらの合図だよ。")),
