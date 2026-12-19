@@ -339,17 +339,17 @@ public partial class HamGame {
             L("친구들이 가장 좋아하는 베개예요.","Everyone’s favorite pillow.","みんなのお気に入りの枕だよ。"),
             L("꼭 안아 주기와 구름 구경","Big hugs and cloud watching","ハグと雲を眺めること"),
             L("친구들이 다투는 소리","Hearing friends argue","友だちのけんか"),
-            L("친구가 기대면 구름 털이 폭신해져요.","Cloudy fur cushions a resting friend.","寄りかかると雲の毛がふんわり。")),
+            L("나랑 하늘이를 차례로 톡 눌러 봐!","Tap me, then Halo for a dream!","私とそらを順番にタップしてね！")),
         9=>(L("#다정한  #수호천사","#Gentle  #Guardian","#優しい  #守り天使"),
             L("잠든 친구 곁에서 부채질을 해 줘요.","Fans friends to sleep with tiny wings.","小さな羽で眠る友だちをあおぐよ。"),
             L("별이 가득한 밤하늘","A sky full of stars","満天の星空"),
             L("친구가 혼자 울고 있을 때","Seeing a friend cry alone","友だちがひとりで泣くこと"),
-            L("작은 날개를 파닥여 산들바람을 내요.","Tiny wings stir a gentle breeze.","羽をぱたぱた、そよ風を送るよ。")),
+            L("뭉게 곁에서 하프로 자장가를 연주해요.","Plays a lullaby beside Puff.","もふのそばで子守歌を弾くよ。")),
         10=>(L("#듬직한  #마을대장","#BigHeart  #Leader","#頼れる  #村のリーダー"),
             L("가장 큰 씨앗은 막내 몫으로 남겨요.","Saves the biggest seed for the littlest.","一番大きな種は末っ子に譲るよ。"),
             L("친구들과 황금빛 씨앗","Friends and golden seeds","仲間と金色の種"),
             L("왕관이 흘러내리는 순간","A crown slipping over the eyes","王冠がずり落ちること"),
-            L("어깨를 쫙 펴면 왕관이 반짝여요!","Stands tall and the crown sparkles!","胸を張ると王冠がキラキラ！")),
+            L("메인에서 세 번 톡! 축제가 열려요.","Tap three times at home to celebrate!","ホームで３回タップしてね！")),
         _=>throw new System.ArgumentOutOfRangeException(nameof(id))
     };
     void DrawIntro(){

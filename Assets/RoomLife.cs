@@ -44,7 +44,7 @@ public sealed class RoomLife {
         return result;
     }
     void Say(Pet p,Line words){
-        if(p.id>=6&&p.id<=8&&(words==Line.Personal||words==Line.Again||words==Line.Book))
+        if(p.id>=6&&p.id<=9&&(words==Line.Personal||words==Line.Again||words==Line.Book))
             p.signatureLine=(p.signatureLine+1)%6;
         position=0;
         speaker=p;line=words;speechTime=2.1f;
@@ -223,7 +223,7 @@ public sealed class RoomLife {
                     if(!moving&&bite<1.26f)
                         b.gesture=.5f-.5f*(float)Math.Cos(bite*(2*Math.PI/.42));
                     break;
-                case 9:b.gesture=pulse;break;
+                case 9:b.gesture=p.smile>0?.5f-.5f*(float)Math.Cos(p.smile*24):pulse;break;
             }
         }
         // Soft spacing lets friends rest side by side without covering one another.

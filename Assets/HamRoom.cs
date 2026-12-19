@@ -23,6 +23,7 @@ public partial class HamGame {
         assets.Add<Texture2D>("LobbySettings",t=>lobbySettingsIcon=t);
         assets.Add<Texture2D>("LobbyExit",t=>lobbyExitIcon=t);
         assets.Add<Texture2D>("LobbyCrown",t=>lobbyCrownIcon=t);
+        assets.Add<Texture2D>("RoyalBare",t=>royalBare=t);
         assets.Add<Texture2D>("LobbyHelp",t=>lobbyHelpIcon=t);
         assets.Add<Texture2D>("RoomWalk",t=>roomWalk=t);
         assets.Add<Texture2D>(RoomPath,t=>roomArt=t);
@@ -129,7 +130,7 @@ public partial class HamGame {
                 else if(Camp||Ocean||SpaceMap)PreviewRoomEvent();
             }
 #endif
-            if(StepAlienRoom())return -2;
+            if(TryRoyalIdle()||TryDreamIdle()||StepAlienRoom())return -2;
             int hit=-1;
             for(int i=0;i<=11;i++)if((i!=8||CurrentMap!=Theme.Home)&&LobbyRect(i).Contains(pointer))hit=i;
             if(pressed>=0||Input.GetMouseButtonDown(0)&&hit>=0)return LobbyButtonInput(hit);
@@ -445,10 +446,14 @@ public partial class HamGame {
                 (7,3)=>L("앗, 눈 감았어!","Oops, I blinked!","あっ、目つぶった！"),
                 (7,4)=>L("리본 똑바로 됐어?","Bow on straight?","リボン曲がってる？"),
                 (7,5)=>L("우리 같이 찍자!","Selfie together?","一緒に撮ろう！"),
-                (8,2)=>L("꼬옥 안아 줄까?","Want a big hug?","ぎゅってする？"),
-                (8,3)=>L("내 구름 폭신하지?","Soft, isn't it?","ふわふわでしょ？"),
-                (8,4)=>L("잠깐 기대도 돼!","Lean on me!","寄りかかってね！"),
+                (8,2)=>L("내 모자도 졸려…","Sleepy hat…","帽子もねむねむ…"),
+                (8,3)=>L("꼬옥 안아 줄까?","Want a big hug?","ぎゅってする？"),
+                (8,4)=>L("하프 소리 들려?","Hear that harp?","ハープが聞こえる？"),
                 (8,5)=>L("구름도 졸린가 봐…","Sleepy cloud…","雲も眠そう…"),
+                (9,2)=>L("딩동♪ 꿈 배달이요!","Dream delivery!","夢をお届け！"),
+                (9,3)=>L("한 곡 더 들을래?","One more song?","もう一曲どう？"),
+                (9,4)=>L("구름 옆에 누워 봐","Rest by the cloud","雲のそばでごろん"),
+                (9,5)=>L("별빛을 조율 중이야","Tuning the stars","星を調律中だよ"),
                 _=>words
             };
         }
@@ -493,6 +498,8 @@ public partial class HamGame {
         else if(Camp){NightLights(false,true);DrawCampSite();}
         else if(Garden){Petals(false,true);DrawPicnic();}
         if(PhotoScene&&groupPhoto){DrawPhotoGroup();return;}
+        if(royal!=Royal.None){DrawRoyal();return;}
+        if(dreaming){DrawDream();return;}
         foreach(var pet in room.pets){
             if(pet==room.held||pet==room.rider)continue;
             float r=pet.radius;

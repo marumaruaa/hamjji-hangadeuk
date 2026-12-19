@@ -32,6 +32,9 @@ public partial class HamGame {
         photo=null;
     }
     void OnDisable(){
+        EndRoyal();
+        if(dreamMusic)dreamMusic.Stop();
+        dreaming=false;
         ClearPhoto();
         studio=Studio.Closed;
     }

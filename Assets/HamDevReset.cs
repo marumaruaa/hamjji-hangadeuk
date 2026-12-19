@@ -124,6 +124,7 @@ public partial class HamGame {
         }
         if(item==ResetItem.All){
             PlayerPrefs.DeleteKey(QuestKey);
+            PlayerPrefs.DeleteKey(RoyalDayKey);
             PlayerPrefs.DeleteKey(AttendanceKey);
             PlayerPrefs.DeleteKey(AttendanceShownKey);
             InitQuests();BeginWelcomeName();

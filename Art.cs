@@ -179,9 +179,9 @@ class Art {
         if(n==6){
             var held=g.Save();g.TranslateTransform(105,94-bounce*2);g.ScaleTransform(.51f,.61f);
             Notebook(0,0);g.Restore(held);
-        }else if(n==7||n==8){
+        }else if(n==7||n==8||n==9){
             var carry=g.Save();g.TranslateTransform(101,95-bounce*2);g.ScaleTransform(.65f,.74f);
-            if(n==7)Camera(0);else Pillow(0,false);
+            if(n==7)Camera(0);else if(n==9)Harp(0);else Pillow(0,false);
             g.Restore(carry);
         }else if(n==3)LetterGift(103,93-bounce*3,.62f,0);
         else E(n==4?96:86+step*5,94-bounce*3,9,7,cream,3);
@@ -196,6 +196,7 @@ class Art {
         for(int j=0;j<4;j++)E(x,49+j*13,12,11,"daeeff",2);
         E(x-d*6,68,10,24,"daeeff");
     }
+    if(n==8)Nightcap(bounce*.4f);
     if(n==9){
         foreach(int d in new[]{-1,1}){
             if(!rear&&d>0)continue;
@@ -220,6 +221,9 @@ class Art {
         E(x,25,8,8,"ffcf50",3);
     }
     if(n==10){
+        var cape=g.Save();
+        if(!rear){g.TranslateTransform(-10,3);g.ScaleTransform(.87f,1);}
+        RoyalCape(rear,step);g.Restore(cape);
         Point[] pts={new Point(42,32),new Point(34,7),new Point(52,16),new Point(64,4),new Point(76,16),new Point(94,7),new Point(86,32)};
         g.FillPolygon(Brushes.Gold,pts);using(var p=new Pen(C(ink),3))g.DrawPolygon(p,pts);
         L(44,28,84,28,"ff9c25",5);E(64,22,6,7,"ed375b",3);
@@ -316,6 +320,14 @@ class Art {
  for(int n=0;n<colors.Length+(pose==""&&!cast?1:0);n++)using(var bmp=new Bitmap(384,384)){
  g=Graphics.FromImage(bmp);g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(3,3);
  Draw(n,pose,0);
+ if(n==10&&pose==""){
+    using(var bare=new Bitmap(384,384))
+    using(var canvas=Graphics.FromImage(bare)){
+        var original=g;g=canvas;g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(3,3);
+        Draw(10,"",0,false,true);g=original;
+        bare.Save("Assets/Resources/RoyalBare.png",ImageFormat.Png);
+    }
+ }
  g.Dispose();bmp.Save("Assets/Resources/h"+n+pose+".png",ImageFormat.Png);
  }
  if(!cryOnly){Motion();WalkSheet();}
@@ -346,6 +358,35 @@ class Art {
     E(0,1,10,10,cream);E(0,1,8,8,"503546");E(-3,-2,2.5f,2.5f,"ffffff");
     L(12,-8,17,-8,t>.8f?"ffffff":ink,4);
     foreach(int d in new[]{-1,1})E(d*23,0,7,7,"ffcec0",3);
+ }
+ static void Nightcap(float t){
+    var state=g.Save();g.TranslateTransform(64,22);g.RotateTransform(5*t);g.TranslateTransform(-64,-22);
+    using(var path=new GraphicsPath())
+    using(var cloth=new SolidBrush(C("bf9ae6")))
+    using(var edge=new Pen(C(ink),3)){
+        path.AddBezier(38,18,72,-5,99,10,106,42);
+        path.AddBezier(106,42,86,29,58,19,38,18);
+        g.FillPath(cloth,path);g.DrawPath(edge,path);
+        edge.StartCap=edge.EndCap=LineCap.Round;edge.Width=14;
+        g.DrawBezier(edge,42,20,54,15,74,23,87,32);
+        using(var brim=new Pen(C("e4caff"),8)){
+            brim.StartCap=brim.EndCap=LineCap.Round;
+            g.DrawBezier(brim,42,20,54,15,74,23,87,32);
+        }
+    }
+    E(105,41,10,10,"ffffff",3);g.Restore(state);
+ }
+ static void Harp(float t){
+    for(int i=-1;i<=1;i++)L(i*7,-10,i*7+2*t,11,ink,2);
+    foreach(string color in new[]{ink,"ffcf53"}){
+        float w=color==ink?9:4;
+        L(-16,-10,16,-10,color,w);L(-18,12,18,12,color,w);
+        foreach(int d in new[]{-1,1}){
+            L(d*14,-10,d*18,12,color,w);
+            L(d*14,-10,d*19,-15,color,w);
+        }
+    }
+    E(-20,1,6,6,cream,3);E(21-14*t,2-5*t,6,6,cream,3);
  }
  static void Pillow(float t,bool happy){
     float hug=happy?0:t;
@@ -423,7 +464,24 @@ class Art {
     foreach(int d in new[]{-1,1})E(27*d,-1,8,7,"ffd1c8",3);
     g.Restore(state);
  }
- static void Draw(int n,string pose,float t,bool motion=false){
+ static void RoyalCape(bool rear,float sway){
+    using(var red=new SolidBrush(C("de2444")))
+    using(var edge=new Pen(C(ink),3)){
+        edge.LineJoin=LineJoin.Round;
+        foreach(int d in new[]{-1,1}){
+            using(var tail=new GraphicsPath()){
+                tail.AddBezier(64+d*48,79,64+d*53,91,64+d*60,96,64+d*61,104+d*sway*3);
+                tail.AddBezier(64+d*61,104+d*sway*3,64+d*51,116,64+d*30,114,64+d*15,90);
+                tail.CloseFigure();g.FillPath(red,tail);g.DrawPath(edge,tail);
+            }
+        }
+        if(rear)E(64,93,43,19,"de2444");
+        for(int layer=0;layer<2;layer++)
+            for(int j=-5;j<=5;j++)E(64+j*10,88-j*j*.38f,7,6,"ffffff",layer==0?3:0);
+        if(!rear)E(64,88,7,7,"ffcd35",3);
+    }
+ }
+ static void Draw(int n,string pose,float t,bool motion=false,bool bare=false){
  if(n==colors.Length){
  g.TranslateTransform(64,64);g.RotateTransform(28);
  E(0,0,36,56,"614345",7);E(0,0,16,55,"ffe3ae");L(0,-44,0,48,ink,7);
@@ -491,7 +549,9 @@ class Art {
  if(n==7&&(pose=="Happy"||pose==""&&(!motion||t>.45f))){
     if(d>0){L(x+6,53,x-6,59,ink,4);L(x-6,59,x+6,65,ink,4);}
     else{E(x,59,6,8,ink);E(x-1,56,2,2,"ffffff");}
- }else if(n==8&&(pose=="Happy"||pose==""&&(!motion||t>.48f))){
+ }else if(n==8&&pose==""&&(!motion||t<.48f)&&d<0){
+    E(x,60,5,4,ink);E(x-1,59,1.4f,1.4f,"ffffff");L(x-6,56,x+5,58,ink,3);
+ }else if(n==8&&(pose=="Happy"||pose=="")){
     float bend=pose=="Happy"?-5:4;
     using(var p=new Pen(C(ink),4)){
         p.StartCap=p.EndCap=LineCap.Round;
@@ -532,7 +592,7 @@ class Art {
     E(64+d*(35+15*cheer),89-30*cheer-5*kick,8,8,cream,3);
  }else if(n!=3){
     E(64+d*(n==1?21:26),n==1?117:n==5?110:114,10,6,"ffbbb0",3);
-    if(n!=4&&n!=6&&n!=7&&n!=8)E(64+d*(n==10?18:14),95,8,7,cream,3);
+    if(n<4||n==5)E(64+d*14,95,8,7,cream,3);
  }
  if(pose=="Cry"){
     foreach(int side in new[]{-1,1}){
@@ -581,13 +641,22 @@ class Art {
     E(86,24,8,8,"ffcf50",3);E(69,19,5,3,"ffa5a5");
     g.Restore(state);
  }
+ if(n==9){
+    if(pose!="Cry")E(64,76,5,4+2*t,"ff9993",2);
+    var harp=g.Save();g.TranslateTransform(64,98);Harp(t);g.Restore(harp);
+ }
  if(n==8){
+    Nightcap(t);
     bool happy=pose=="Happy";
     if(happy)E(64,77,5,5,"ff9198",2);
     var pillow=g.Save();g.TranslateTransform(64,happy?99:96-8*t);
     Pillow(motion?t:happy?1:0,happy);g.Restore(pillow);
  }
- if(n==10){Point[] pts={new Point(42,32),new Point(34,7),new Point(52,16),new Point(64,3),new Point(76,16),new Point(94,7),new Point(86,32)};
+ if(n==10){
+    RoyalCape(false,0);
+    foreach(int d in new[]{-1,1})E(64+d*15,99,7,6,cream,3);
+ }
+ if(n==10&&!bare){Point[] pts={new Point(42,32),new Point(34,7),new Point(52,16),new Point(64,3),new Point(76,16),new Point(94,7),new Point(86,32)};
  g.FillPolygon(Brushes.Gold,pts);using(var edge=new Pen(C(ink),3))g.DrawPolygon(edge,pts);
  L(44,28,84,28,"ff9c25",5);E(64,22,7,8,"ed375b",3);E(62,19,2,2,"ffffff");
  foreach(int d in new[]{-1,1})E(64+d*29,8,4,4,"fff599",2);}

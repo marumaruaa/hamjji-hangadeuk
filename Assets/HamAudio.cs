@@ -37,7 +37,8 @@ public partial class HamGame {
         if(a.volume==0&&a.isPlaying)a.Stop();
     }
     void LateUpdate(){
-        float v=musicVol*.007f;
+        float v=musicVol*.007f*(dreaming||royal==Royal.Parade?.14f:1f);
+        if(dreamMusic)dreamMusic.volume=musicVol*.007f;
         Fade(cafe,CurrentMap==Theme.Home&&game==null?v:0);
         Fade(playing,CurrentMap!=Theme.Home||game==null||game.Over?0:paused?v*.35f:v);
         Fade(campMusic,!Camp||game!=null&&game.Over?0:paused?v*.35f:v);

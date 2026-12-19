@@ -246,6 +246,8 @@ public partial class HamGame:MonoBehaviour {
         if(!FitViewport(Screen.safeArea,Screen.height))return;
         pointer=BoardPoint(Input.mousePosition,Screen.height);
         if(loadingLobby)return;
+        if(dreaming){UpdateDream();return;}
+        if(royal!=Royal.None){UpdateRoyal();return;}
         if(studio!=Studio.Closed){StudioInput();return;}
         if(welcomeNaming){WelcomeNameInput();return;}
         if(giftPending){GiftInput();return;}
@@ -372,6 +374,10 @@ public partial class HamGame:MonoBehaviour {
             // Specs uses columns 0–3 for glasses and 4–7 for opening the notebook.
             if(n==7&&pose>.7f)
                 Glint(.24f*r,(23-17*pose)*r/64,r*.38f*Mathf.InverseLerp(.7f,1,pose));
+            if(n==9&&roomKick&&face==Bowl.Ball.Face.Happy){
+                Glint(.88f*r,-.52f*r, (.1f+.15f*pose)*r);
+                Glint(-.93f*r,-.28f*r,(.25f-.15f*pose)*r);
+            }
             if(n==6){
                 int page=Mathf.RoundToInt(-actor.gesture*4);
                 col=page>0?3+page:Mathf.RoundToInt(pose*3);
@@ -510,6 +516,14 @@ public partial class HamGame:MonoBehaviour {
     }
     void OnGUI(){
         if(scale<=0)return;
+        if(dreaming||royal!=Royal.None){
+            if(Event.current.type==EventType.Repaint){
+                GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
+                room=village;
+                try{DrawRoom(true);}finally{room=null;}
+            }
+            return;
+        }
         if(studio!=Studio.Closed){
             if(Event.current.type==EventType.Repaint){
                 GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
@@ -627,6 +641,7 @@ public partial class HamGame:MonoBehaviour {
             float squeeze=Mathf.Lerp(a.prevSquash,a.squash,blend);
             a.Stabilize(ref px,ref py,ref tilt,ref squeeze);
             Pic(a.level,px,py,a.R*(1+.08f*Mathf.Sin(Mathf.Min(1,a.age*5)*Mathf.PI)),tilt,a.Eyes,squeeze,a);
+            if(a.level==9&&a.Eyes==Bowl.Ball.Face.Happy)DreamFeathers(px,py,a.R,a.age/.65f);
             if(a.level==8&&a.Eyes==Bowl.Ball.Face.Happy){
                 float u=a.age/.65f;
                 float size=12*Mathf.Sin(Mathf.PI*u);
