@@ -11,6 +11,11 @@ public partial class HamGame {
         try{
             var h=host.AddComponent<HamGame>();
             h.CheckSeedOffers();
+            var testShot=new Texture2D(30,40,TextureFormat.RGB24,false);
+            try{
+                if(!testShot.LoadImage(testShot.EncodeToJPG(95))||testShot.width!=30||testShot.height!=40)
+                    throw new System.Exception("Studio JPEG roundtrip failed");
+            }finally{DestroyImmediate(testShot);}
             if(h.FitViewport(Rect.zero,800))throw new System.Exception("Empty viewport accepted");
             // Portrait test dimensions in points. Insets are simulated, not device detection.
             var sizes=new (int width,int height)[]{
@@ -88,6 +93,10 @@ public partial class HamGame {
         Check("join",JoinGame);
         Check("nickname",RollName);
         Check("details",IntroPick);
+        Group("studio links",2,i=>StudioKey(i==1));
+        Group("studio choices",3,PhotoKey);
+        Group("photo controls",2,i=>PhotoBottom(i==1));
+        Check("photo close",PhotoClose);
         Check("close",IntroClose);
         Group("quests",5,QuestButton);
         Group("tabs",2,DailyTab);

@@ -21,6 +21,17 @@ public static class IOSRelease {
             project.AddFileToBuild(framework,project.AddFile(swift,swift,UnityEditor.iOS.Xcode.PBXSourceTree.Source));
         project.AddFrameworkToProject(framework,"StoreKit.framework",false);
         project.AddFrameworkToProject(framework,"Security.framework",false);
+        const string photos="HamPhotos.swift";
+        File.Copy("Assets/Editor/HamPhotos.swift.txt",Path.Combine(path,photos),true);
+        if(string.IsNullOrEmpty(project.FindFileGuidByProjectPath(photos)))
+            project.AddFileToBuild(framework,project.AddFile(photos,photos,UnityEditor.iOS.Xcode.PBXSourceTree.Source));
+        project.AddFrameworkToProject(framework,"Photos.framework",false);
+        string plistPath=Path.Combine(path,"Info.plist");
+        var plist=new UnityEditor.iOS.Xcode.PlistDocument();
+        plist.ReadFromFile(plistPath);
+        plist.root.SetString("NSPhotoLibraryAddUsageDescription",
+            "선택한 햄찌 사진을 사진 앱에 저장합니다. Save your selected hamster photo to Photos. 選んだハムの写真を保存します。");
+        plist.WriteToFile(plistPath);
         project.SetBuildProperty(framework,"SWIFT_VERSION","5.0");
         project.SetBuildProperty(project.GetUnityMainTargetGuid(),"ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES","YES");
         project.WriteToFile(file);

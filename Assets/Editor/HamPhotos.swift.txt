@@ -1,0 +1,26 @@
+import Foundation
+import Photos
+
+// Called and polled from Unity's main thread. Only export a game-created file.
+private var hamPhotoResult: Int32 = 0
+
+@_cdecl("HamPhotoStatus")
+public func HamPhotoStatus() -> Int32 { hamPhotoResult }
+
+@_cdecl("HamSavePhoto")
+public func HamSavePhoto(_ path: UnsafePointer<CChar>) {
+    hamPhotoResult = 0
+    let url = URL(fileURLWithPath: String(cString: path))
+    PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+        guard status == .authorized else {
+            DispatchQueue.main.async { hamPhotoResult = -1 }
+            return
+        }
+        PHPhotoLibrary.shared().performChanges({
+            let request = PHAssetCreationRequest.forAsset()
+            request.addResource(with: .photo, fileURL: url, options: nil)
+        }, completionHandler: { success, _ in
+            DispatchQueue.main.async { hamPhotoResult = success ? 1 : -1 }
+        })
+    }
+}

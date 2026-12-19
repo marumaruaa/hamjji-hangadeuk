@@ -42,6 +42,7 @@ public class Bowl {
         static readonly Random expressions=new Random();
         float nextBlink,cryUntil;
         float landing,action,hit,wake,weightUntil;
+        bool readNext;
         public float gesture,nap;
         public bool Startled=>landed&&level==5&&age<wake;
         public bool Wink=>level==2&&gesture>.1f;
@@ -62,12 +63,34 @@ public class Bowl {
                 case 0:case 7:
                     float u=Math.Min(1,(age-landing)/.82f);
                     gesture=(float)Math.Abs(Math.Sin(u*7.85f))*(1-u)*1.2f;
+                    if(level==7&&t>=0){
+                        gesture=Math.Max(0,Math.Min(1,Math.Min(t,1.1f-t)*3));
+                        if(t>=1.1f)Schedule();
+                    }
                     break;
                 case 1:case 8:
-                    bool active=level==1?seed:age<weightUntil;
+                    bool active=level==1?seed:age<weightUntil||t>=0;
+                    if(level==8&&t>=1.25f)Schedule();
                     gesture=Math.Max(0,Math.Min(1,gesture+(active?6:-4)*Tick));
                     break;
-                case 3:gesture=Math.Max(0,Math.Min(1,(hit-age)*2));break;
+                case 3:
+                    if(t>=0){hit=age+.85f;Schedule();}
+                    float shy=Math.Max(0,Math.Min(1,(hit-age)*2));
+                    gesture=Math.Min(shy,gesture+Tick*5);
+                    break;
+                case 2:
+                    if(t<0)return;
+                    if(t>=1.08f){gesture=0;Schedule();return;}
+                    gesture=(float)Math.Abs(Math.Sin(2*Math.PI*t/1.08));
+                    break;
+                case 6:
+                    if(t<0)return;
+                    // Positive poses adjust the glasses, negative poses unfold the book.
+                    float span=readNext?1.9f:1.05f;
+                    if(t>=span){gesture=0;readNext=!readNext;Schedule();return;}
+                    gesture=readNext?-Math.Min(1,Math.Min(t,span-t)*3):
+                        Math.Min(t/.77f,(span-t)/.28f);
+                    break;
                 case 5:
                     if(Math.Abs(vx)>6||Math.Abs(vy)>24||Math.Abs(spin)>.14f||age<cryUntil){
                         if(nap>0||t>=0)Schedule();
@@ -80,7 +103,7 @@ public class Bowl {
                 default:
                     if(t<0)return;
                     int cycles=level==4||level==9?3:1;
-                    float duration=level==2?.33f:cycles==3?1.26f:1.05f;
+                    float duration=cycles==3?1.26f:1.05f;
                     if(t>=duration){gesture=0;Schedule();return;}
                     float wave=(float)Math.Sin(Math.PI*cycles*t/duration);
                     gesture=wave*wave;
@@ -121,7 +144,7 @@ public class Bowl {
         }
         public void Celebrate(){
             age=cryUntil=0;grew=true;landed=false;
-            gesture=nap=wake=hit=weightUntil=0;
+            gesture=nap=wake=hit=weightUntil=0;readNext=false;
             spin*=.35f;load=pressure=squash=prevSquash=0;
             Shape();Snapshot(true);
         }

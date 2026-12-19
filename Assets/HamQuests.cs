@@ -171,6 +171,8 @@ public partial class HamGame {
     bool QuestPetTap(float x,float y){
         if(!room.Tap(x,y))return false;
         TrackQuest(Kind.Pet);
+        if(room==village&&!ranks&&room.focus?.id==7&&HasIntro(7)&&UnityEngine.Random.value<.5f)
+            OpenStudio(true);
         return true;
     }
     Rect QuestButton(int i)=>i==4?new Rect(104,684,242,55):new Rect(309,i==3?562:183+121*i,91,58);

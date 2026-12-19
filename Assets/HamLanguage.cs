@@ -88,7 +88,7 @@ public partial class HamGame {
         0=>(L("새싹이","Sprout","ふたば"),L("기분이 좋으면 머리 위 새싹이 쫑긋해요.","That little sprout perks up with joy.","うれしいと頭の芽がピンと立つよ。")),
         1=>(L("쫑긋이","Pip","ぴょこ"),L("긴 귀로 씨앗 봉지 소리를 제일 먼저 들어요.","First to hear the seed bag rustle.","長い耳で種の袋の音に真っ先に気づくよ。")),
         2=>(L("찡긋이","Wink","ウィンク"),L("윙크를 하면 장난칠 준비가 끝났다는 뜻이에요.","A wink means a prank is coming!","ウィンクはいたずらの合図だよ。")),
-        3=>(L("홍시","Rosie","もも"),L("칭찬을 들으면 두 손을 모으고 볼을 붉혀요.","Paws together, cheeks pink at every compliment.","ほめられると手を合わせて照れちゃうよ。")),
+        3=>(L("홍시","Rosie","もも"),L("수줍게 볼을 붉히며 하트 편지를 내밀어요.","Blushes and offers you a heart-sealed letter.","ほっぺを赤くしてハートのお手紙を差し出すよ。")),
         4=>(L("빵실이","Mochi","ぷく"),L("왼쪽 볼엔 간식, 오른쪽 볼엔 비상 간식!","Snacks on the left, backup snacks on the right!","左のほっぺにおやつ、右には予備のおやつ！")),
         5=>(L("꾸벅이","Dozy","うとうと"),L("낮잠에서 깨면 잘 곳부터 다시 찾아요.","Wakes up to find a new nap spot.","お昼寝から起きたら次の寝床を探すよ。")),
         6=>(L("똘똘이","Specs","めがね"),L("친구들이 숨긴 씨앗 위치를 다 기억해요.","Remembers every secret seed stash.","みんなが種を隠した場所を覚えているよ。")),

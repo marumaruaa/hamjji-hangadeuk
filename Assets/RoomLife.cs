@@ -44,6 +44,8 @@ public sealed class RoomLife {
         return result;
     }
     void Say(Pet p,Line words){
+        if(p.id>=6&&p.id<=8&&(words==Line.Personal||words==Line.Again||words==Line.Book))
+            p.signatureLine=(p.signatureLine+1)%6;
         position=0;
         speaker=p;line=words;speechTime=2.1f;
         quiet=2.3f+2.5f*(float)chatter.NextDouble();
@@ -79,7 +81,8 @@ public sealed class RoomLife {
         public float stride;
         public int frame=>((int)stride)&3;
         public float radius=>24+id*.82f;
-        public bool reading=>id==6&&favorite&&wait>0;
+        public int signatureLine;
+        public bool reading=>id==6&&favorite&&wait>0&&smile<=0;
         public float lift=>activity!=Activity.None?jump:id==9?10+4*(float)Math.Sin(phase*2):
             walking*(id==1?10:3)*(float)Math.Abs(Math.Sin(phase*7));
         public void Delight(){
@@ -187,12 +190,39 @@ public sealed class RoomLife {
             p.walking+=((moving?1:0)-p.walking)*Math.Min(1,dt*14);
             float pulse=.5f-.5f*(float)Math.Cos(p.phase*6);
             b.nap=p.id==5&&p.favorite&&!moving&&p.smile<=0?p.phase:0;
+            float previousGesture=b.gesture;
             b.gesture=0;
             switch(p.id){
-                case 0: case 1: case 7:b.gesture=pulse*(moving?1:.45f);break;
-                case 2: case 6: case 10:b.gesture=Math.Max(0,1-Math.Abs(p.phase%4-2)*3);break;
-                case 3: case 8:b.gesture=p.smile>0?1:0;break;
-                case 4:b.gesture=!moving&&p.favorite?pulse:0;break;
+                case 0: case 1:b.gesture=pulse*(moving?1:.45f);break;
+                case 2:
+                    if(!moving&&p.smile<=0&&p.wait<1.1f&&p.wait>0)
+                        b.gesture=(float)Math.Sin(Math.PI*p.wait/1.1);
+                    break;
+                case 6:
+                    if(p.smile>0)b.gesture=Math.Min(1,p.smile*3);
+                    else if(p.reading)b.gesture=-Math.Min(1,Math.Min(p.wait*3,-Math.Min(0,previousGesture)+dt*4));
+                    else b.gesture=Math.Max(0,1-Math.Abs(p.phase%4-2)*2);
+                    break;
+                case 10:b.gesture=Math.Max(0,1-Math.Abs(p.phase%4-2)*3);break;
+                case 3:
+                    if(p.smile>0)b.gesture=Math.Min(1,Math.Min(.75f-p.smile,p.smile)*6);
+                    else if(!moving&&p.phase%4.5f<1.4f)
+                        b.gesture=.5f-.5f*(float)Math.Cos(p.phase%4.5f*(2*Math.PI/1.4));
+                    break;
+                case 7: case 8:
+                    if(p.smile>0)b.gesture=Math.Min(1,Math.Min(.75f-p.smile,p.smile)*5);
+                    else if(!moving){
+                        float duration=p.id==7?1.2f:1.8f;
+                        float elapsed=p.phase%4.4f;
+                        b.gesture=Math.Max(0,Math.Min(1,Math.Min(elapsed,duration-elapsed)*2.5f));
+                    }
+                    break;
+                case 4:
+                    // Three small bites followed by a pause.
+                    float bite=p.phase%4.2f;
+                    if(!moving&&bite<1.26f)
+                        b.gesture=.5f-.5f*(float)Math.Cos(bite*(2*Math.PI/.42));
+                    break;
                 case 9:b.gesture=pulse;break;
             }
         }

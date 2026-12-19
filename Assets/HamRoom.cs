@@ -430,6 +430,28 @@ public partial class HamGame {
         var p=room.speaker;
         if(p==null)return;
         string words=RoomWords();
+        if(p.id==6&&(room.line==RoomLife.Line.Personal||room.line==RoomLife.Line.Again||room.line==RoomLife.Line.Book)){
+            words=p.signatureLine switch {
+                2=>L("앗, 내 안경!","My glasses!","あっ、メガネ！"),
+                3=>L("아, 쓰고 있네…","Oh, they're on!","かけてた…"),
+                4=>L("씨앗 찾는 기계야!","Seed detector!","タネ探しマシン！"),
+                5=>L("어라? 거꾸로네!","Oops, upside down!","あれ？逆さまだ！"),
+                _=>words
+            };
+        }
+        if(room.line==RoomLife.Line.Personal||room.line==RoomLife.Line.Again){
+            words=(p.id,p.signatureLine) switch {
+                (7,2)=>L("하나, 둘, 찰칵!","One, two, snap!","はい、チーズ！"),
+                (7,3)=>L("앗, 눈 감았어!","Oops, I blinked!","あっ、目つぶった！"),
+                (7,4)=>L("리본 똑바로 됐어?","Bow on straight?","リボン曲がってる？"),
+                (7,5)=>L("우리 같이 찍자!","Selfie together?","一緒に撮ろう！"),
+                (8,2)=>L("꼬옥 안아 줄까?","Want a big hug?","ぎゅってする？"),
+                (8,3)=>L("내 구름 폭신하지?","Soft, isn't it?","ふわふわでしょ？"),
+                (8,4)=>L("잠깐 기대도 돼!","Lean on me!","寄りかかってね！"),
+                (8,5)=>L("구름도 졸린가 봐…","Sleepy cloud…","雲も眠そう…"),
+                _=>words
+            };
+        }
         float w=Mathf.Clamp(24+words.Length*(EN?9:16),72,184);
         var box=room.Bubble(w);
         float x=box.x,y=RoomTop+box.y;
@@ -470,6 +492,7 @@ public partial class HamGame {
         else if(Ocean){OceanLife(false,true);if(room.eventTime>0)WhaleVisit();}
         else if(Camp){NightLights(false,true);DrawCampSite();}
         else if(Garden){Petals(false,true);DrawPicnic();}
+        if(PhotoScene&&groupPhoto){DrawPhotoGroup();return;}
         foreach(var pet in room.pets){
             if(pet==room.held||pet==room.rider)continue;
             float r=pet.radius;
@@ -484,7 +507,7 @@ public partial class HamGame {
             var face=pet.smile>0?Bowl.Ball.Face.Happy:pet.body.Eyes;
             float tilt=pet==room.rider?room.swingAngle:pet.walking*5*Mathf.Sin(pet.phase*7);
             if(pet.facing==RoomLife.Facing.Front||!roomWalk)
-                Pic(pet.id,pet.x,y,pet.radius,tilt,face,0,pet.body);
+                Pic(pet.id,pet.x,y,pet.radius,tilt,face,0,pet.body,true);
             else{
                 int column=pet.frame+(pet.facing==RoomLife.Facing.Back?4:0);
                 bool leftward=pet.facing==RoomLife.Facing.Left;
@@ -496,13 +519,6 @@ public partial class HamGame {
             }
             if(Garden)DrawPicnicPet(pet,y);
             if(Camp)CampProps(pet,y);
-            if(pet.reading){
-                Box(pet.x-17,y+9,34,16,0x337577,4);
-                Box(pet.x-15,y+7,14,14,white,3);
-                Box(pet.x+1,y+7,14,14,white,3);
-                for(int j=0;j<2;j++)for(int k=0;k<2;k++)
-                    Box(pet.x-12+j*16,y+11+k*4,8,1.5f,0xc69268);
-            }
         }
         if(room.gift>0&&room.eventTime<=0){
             var a=room.giver;var b=room.receiver;
@@ -513,6 +529,10 @@ public partial class HamGame {
             else if(Ocean)Pearl(gx,gy,10);
             else if(Camp)Marshmallow(gx,gy,0xffefd4);
             else Pic(Bowl.Seed,gx,gy,10,180*t);
+        }
+        if(PhotoScene){
+            if(HasAlien&&!(SpaceMap&&room.eventTime>0))AlienArt(alienPos.x,RoomTop+alienPos.y,25,false);
+            return;
         }
         foreach(var pet in room.pets)if(room.eventTime<=0&&pet!=room.held&&pet.heart>0)
             RoomHeart(pet.x+(pet==room.speaker?pet.radius:0),RoomTop+pet.y-pet.lift-pet.radius-12,pet.heart);

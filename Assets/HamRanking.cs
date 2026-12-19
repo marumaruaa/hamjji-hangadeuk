@@ -281,6 +281,8 @@ public partial class HamGame {
     void IntroInput(){
         if(Input.GetKeyDown(KeyCode.Escape)||!HasIntro(introId)){introId=-1;return;}
         if(!Input.GetMouseButtonUp(0))return;
+        if(introId==7&&StudioKey(false).Contains(pointer)){OpenStudio();return;}
+        if(introId==7&&StudioKey(true).Contains(pointer)){OpenAlbum();return;}
         if(PetEdit.Contains(pointer)&&CanNamePet){petDraft=HamInfo(introId).name;petNaming=true;return;}
         if(IntroClose.Contains(pointer)||IntroPick.Contains(pointer)){
             if(IntroPick.Contains(pointer))selected=introId;
@@ -380,14 +382,19 @@ public partial class HamGame {
         if(CanNamePet)Key(PetEdit,L("이름 변경","Rename","名前変更"));
         Label(72,337,306,29,details.tags,16,AccentColor);
         Label(68,368,314,35,details.summary,16,InkColor);
+        bool ruby=introId==7;
         void Fact(float y,string title,string value){
-            Box(69,y,312,73,CardColor,18);
-            Label(77,y+5,296,27,title,15,AccentColor);
-            Label(77,y+31,296,34,value,17,InkColor);
+            Box(69,y,312,ruby?56:73,CardColor,18);
+            Label(77,y+(ruby?1:5),296,ruby?23:27,title,15,AccentColor);
+            Label(77,y+(ruby?23:31),296,ruby?30:34,value,17,InkColor);
         }
         Fact(414,L("좋아하는 것","Loves","好きなもの"),details.likes);
-        Fact(495,L("싫어하는 것","Dislikes","苦手なもの"),details.dislikes);
-        Fact(576,L("특별한 행동","Little quirk","くせ"),details.quirk);
+        Fact(ruby?475:495,L("싫어하는 것","Dislikes","苦手なもの"),details.dislikes);
+        Fact(ruby?536:576,L("특별한 행동","Little quirk","くせ"),ruby?L("친구들의 추억을 사진으로 남겨요!","Takes photos of friends!","みんなの思い出を撮るよ！"):details.quirk);
+        if(ruby){
+            Key(StudioKey(false),L("사진관","Studio","写真館"));
+            Key(StudioKey(true),AlbumTitle);
+        }
         Key(IntroPick,L("대표 햄찌로 선택","Choose as my Hammy","この子を選ぶ"),true);
     }
     void OpenProfile(){

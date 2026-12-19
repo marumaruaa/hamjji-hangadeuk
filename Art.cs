@@ -90,6 +90,12 @@ class Art {
     using(var edge=new Pen(dark,14)){
         canvas.SmoothingMode=SmoothingMode.AntiAlias;
         canvas.TranslateTransform(128,128);
+        DrawFootball(canvas,dark,seam,edge);
+        bmp.Save("Assets/Resources/Soccer.png",ImageFormat.Png);
+    }
+ }
+ static void DrawFootball(Graphics canvas,SolidBrush dark,Pen seam,Pen edge){
+        var state=canvas.Save();
         canvas.FillEllipse(Brushes.White,-118,-118,236,236);
         using(var path=new GraphicsPath()){
             path.AddEllipse(-118,-118,236,236);
@@ -103,16 +109,28 @@ class Art {
         }
         canvas.ResetClip();
         canvas.DrawEllipse(edge,-118,-118,236,236);
-        bmp.Save("Assets/Resources/Soccer.png",ImageFormat.Png);
-    }
+        canvas.Restore(state);
+ }
+ static void BallAt(float x,float y,float radius){
+    var state=g.Save();
+    g.TranslateTransform(x,y);g.ScaleTransform(radius/128,radius/128);
+    using(var dark=new SolidBrush(C("302936")))
+    using(var seam=new Pen(dark,6))
+    using(var edge=new Pen(dark,14))DrawFootball(g,dark,seam,edge);
+    g.Restore(state);
+ }
+ static void Band(float half){
+    foreach(float width in new[]{12f,3f})
+    using(var p=new Pen(C(width==12?"e93842":"ffffff"),width))
+        g.DrawBezier(p,64-half,44,44,36,84,36,64+half,44);
  }
  static readonly string[] poses={"","Half","Blink","Happy","Cry"};
  static readonly string[] colors="ffbb55 fff4e1 a3accc f99287 a3d5ae c78e65 b597e6 ffa334 6996ce 95e1df ffd16b".Split();
  static void Motion(){
     // Eight poses per gesture. Pad each tile so mipmaps cannot sample a neighbour.
     const int tile=192;
-    foreach(int n in new[]{0,1,2,3,4,5,7,8,9}){
-        bool single=n==2||n==5;
+    foreach(int n in new[]{0,1,2,3,4,5,6,7,8,9}){
+        bool single=n==5;
         using(var sheet=new Bitmap(single?tile:8*tile,single?tile:5*tile))
         using(var canvas=Graphics.FromImage(sheet)){
             for(int row=0;row<(single?1:5);row++)
@@ -120,7 +138,7 @@ class Art {
                 using(var cell=new Bitmap(tile,tile)){
                     g=Graphics.FromImage(cell);g.SmoothingMode=SmoothingMode.AntiAlias;
                     g.TranslateTransform(8,8);g.ScaleTransform(176f/128,176f/128);
-                    Draw(n,poses[row],single?1:col/7f);
+                    Draw(n,poses[row],n==6?(col<4?col/3f:-(col-3)/4f):single?1:col/7f,true);
                     g.Dispose();canvas.DrawImageUnscaled(cell,col*tile,row*tile);
                 }
             }
@@ -149,17 +167,29 @@ class Art {
         E(101,73,12,13,cream);
         E(119,67,5,4,ink);
         L(116,73,111,76,ink,3);
-        if(n==4)E(75,81,22,19,"ffedc8",2);
+        if(n==4)E(75,81,24,21,cream,3);
         E(75,76,n==3?15:10,n==3?8:5,n==3?"ff7185":pink);
         if(n==5)L(85,59,98,59,ink,5);
         else {E(92,58,6,7,ink);E(91,55,2,2,"ffffff");}
         if(n==6)using(var p=new Pen(C("442e42"),4)){
             g.DrawEllipse(p,78,43,29,30);g.DrawLine(p,78,55,49,44);
         }
-        E(86+step*5,94-bounce*3,9,7,cream,3);
+        if(n==2)BallAt(104,94-bounce*3,16);
+        if(n==4)Cookie(107,94-bounce*3,.84f);
+        if(n==6){
+            var held=g.Save();g.TranslateTransform(105,94-bounce*2);g.ScaleTransform(.51f,.61f);
+            Notebook(0,0);g.Restore(held);
+        }else if(n==7||n==8){
+            var carry=g.Save();g.TranslateTransform(101,95-bounce*2);g.ScaleTransform(.65f,.74f);
+            if(n==7)Camera(0);else Pillow(0,false);
+            g.Restore(carry);
+        }else if(n==3)LetterGift(103,93-bounce*3,.62f,0);
+        else E(n==4?96:86+step*5,94-bounce*3,9,7,cream,3);
     }
     if(n==2||n==5)for(int i=-1;i<=1;i++)
         L(55+i*12,29,53+i*12,43-Math.Abs(i)*4,"695065",6);
+    if(n==3)Blossom(rear?31:48,31+bounce);
+    if(n==6)Pencil(rear?28:43,30+bounce);
     if(rear&&(n==1||n==4||n==6))E(64,65,12,24,n==1?"e8ba8e":n==4?"86b397":"9a7acb");
     if(n==8)foreach(int d in new[]{-1,1}){
         int x=(rear?64:46)+d*(rear?45:27);
@@ -182,6 +212,7 @@ class Art {
         var tuft=new[]{new Point(47,25),new Point(40,7),new Point(57,14),new Point(68,5),new Point(72,25)};
         using(var b=new SolidBrush(C(f)))g.FillPolygon(b,tuft);
         using(var p=new Pen(C(ink),4))g.DrawLines(p,tuft);
+        Band(rear?50:43);
     }
     if(n==7){
         int x=rear?40:53;
@@ -289,12 +320,119 @@ class Art {
  }
  if(!cryOnly){Motion();WalkSheet();}
  }
- static void Draw(int n,string pose,float t){
+ static void Cookie(float x,float y,float scale){
+    var state=g.Save();
+    g.TranslateTransform(x,y);g.ScaleTransform(scale,scale);
+    using(var path=new GraphicsPath())
+    using(var dough=new SolidBrush(C("ffcc78")))
+    using(var edge=new Pen(C(ink),2.6f)){
+        path.AddArc(-14,-14,28,28,-22,298);
+        path.AddBezier(1.46f,-13.92f,0,-10,3,-8,6,-10);
+        path.AddBezier(6,-10,5,-6,8,-5,10,-7);
+        path.AddBezier(10,-7,10,-5,12,-5,13,-5.25f);
+        path.CloseFigure();edge.LineJoin=LineJoin.Round;
+        g.FillPath(dough,path);g.DrawPath(edge,path);
+    }
+    E(-4,-7,2,2,ink);E(5,-1,2,2,ink);E(-6,2,2,2,ink);E(1,8,2,2,ink);
+    g.Restore(state);
+ }
+ static void Camera(float t){
+    using(var edge=new Pen(C(ink),3))
+    using(var pinkBody=new SolidBrush(C("ffaeba"))){
+        edge.LineJoin=LineJoin.Round;
+        L(-13,-15,-7,-15,ink,8);L(-13,-15,-7,-15,"ff94ac",3);
+        g.FillRectangle(pinkBody,-22,-13,44,26);g.DrawRectangle(edge,-22,-13,44,26);
+    }
+    E(0,1,10,10,cream);E(0,1,8,8,"503546");E(-3,-2,2.5f,2.5f,"ffffff");
+    L(12,-8,17,-8,t>.8f?"ffffff":ink,4);
+    foreach(int d in new[]{-1,1})E(d*23,0,7,7,"ffcec0",3);
+ }
+ static void Pillow(float t,bool happy){
+    float hug=happy?0:t;
+    for(int pass=0;pass<2;pass++){
+        float edge=pass==0?3:0;
+        foreach(int d in new[]{-1,1}){
+            E(d*13,1,12,11,"ffffff",edge);
+            E(d*7,5,10,9,"ffffff",edge);
+        }
+        E(0,-3,14,12,"ffffff",edge);
+    }
+    foreach(int d in new[]{-1,1}){
+        L(d*11,-2,d*8,0,ink,2);L(d*8,0,d*5,-2,ink,2);
+        E(d*13,4,3,1.8f,pink);
+        L(0,5,d*2,3,ink,1.8f);
+        float reach=happy?21*t:-5*hug;
+        E(d*(23+reach),1-(happy?10*t:0),8+2*hug,7,"daeeff",3);
+    }
+ }
+ static void Pencil(float x,float y){
+    var s=g.Save();g.TranslateTransform(x,y);g.RotateTransform(-36);
+    using(var edge=new Pen(C(ink),3))
+    using(var wood=new SolidBrush(C("ffe2ac"))){
+        var tip=new[]{new Point(0,-18),new Point(6,-8),new Point(-6,-8)};
+        edge.LineJoin=LineJoin.Round;g.FillPolygon(wood,tip);g.DrawPolygon(edge,tip);
+        g.FillRectangle(Brushes.Gold,-6,-8,12,18);g.DrawRectangle(edge,-6,-8,12,18);
+        L(0,11,0,13,ink,14);L(0,11,0,13,pink,9);L(-5,9,5,9,ink,2);
+    }
+    g.Restore(s);
+ }
+ static void Notebook(float open,float lift){
+    float w=18+12*open;
+    using(var edge=new Pen(C(ink),3))
+    using(var teal=new SolidBrush(C("278f89"))){
+        edge.LineJoin=LineJoin.Round;
+        g.FillRectangle(teal,-w,-16,2*w,32);g.DrawRectangle(edge,-w,-16,2*w,32);
+        if(open>0){
+            foreach(int d in new[]{-1,1}){
+                float a=w-3;
+                var page=new[]{new PointF(0,-10),new PointF(d*a,-17),new PointF(d*a,8),new PointF(0,13)};
+                g.FillPolygon(Brushes.FloralWhite,page);g.DrawPolygon(edge,page);
+                for(int j=0;j<2;j++)L(d*5,-4+j*6,d*(a-5),-8+j*6,"caa587",2);
+            }
+        }else{
+            L(-14,12,14,12,cream,4);L(-9,12,-9,18,"ed4656",4);
+            E(0,-3,7,7,"ffdd42",2);L(-2,5,2,5,ink,3);
+            foreach(int d in new[]{-1,1})L(8*d,-9,10*d,-11,"ffdd42",2);
+        }
+    }
+    E(-w-1,2,7,7,"ffd0c1",3);
+    E(w+1+21*lift,2-22*lift,7,7,"ffd0c1",3);
+ }
+ static void Blossom(float x,float y){
+    var state=g.Save();g.TranslateTransform(x,y);
+    for(int pass=0;pass<2;pass++)for(int i=0;i<5;i++){
+        E(0,-7,5,6,"ffdadb",pass==0?4:0);
+        g.RotateTransform(72);
+    }
+    E(0,0,3.6f,3.6f,"ffc341");g.Restore(state);
+ }
+ static void LetterGift(float x,float y,float scale,float tilt){
+    var state=g.Save();g.TranslateTransform(x,y);g.RotateTransform(tilt);g.ScaleTransform(scale,scale);
+    using(var paper=new SolidBrush(C("fff9ed")))
+    using(var edge=new Pen(C(ink),2.6f)){
+        edge.LineJoin=LineJoin.Round;
+        g.FillRectangle(paper,-28,-16,56,32);g.DrawRectangle(edge,-28,-16,56,32);
+        g.DrawLines(edge,new Point[]{new Point(-28,-12),new Point(0,5),new Point(28,-12)});
+    }
+    using(var heart=new GraphicsPath())
+    using(var red=new SolidBrush(C("fa5265"))){
+        heart.AddBezier(0,-3,-7,-13,-17,-1,0,10);
+        heart.AddBezier(0,10,17,-1,7,-13,0,-3);
+        g.FillPath(red,heart);
+    }
+    foreach(int d in new[]{-1,1})E(27*d,-1,8,7,"ffd1c8",3);
+    g.Restore(state);
+ }
+ static void Draw(int n,string pose,float t,bool motion=false){
  if(n==colors.Length){
  g.TranslateTransform(64,64);g.RotateTransform(28);
  E(0,0,36,56,"614345",7);E(0,0,16,55,"ffe3ae");L(0,-44,0,48,ink,7);
  }else{
  string f=colors[n];
+ var upright=g.Save();
+ if(n==3){
+    g.TranslateTransform(64,66);g.RotateTransform(pose=="Happy"?0:6+3*t);g.TranslateTransform(-64,-66);
+ }
  foreach(int d in new[]{-1,1}){
  int ear=new int[]{14,17,14,18,16,14,18,15,17,16,18}[n];
  int ex=64+d*new int[]{37,30,44,37,35,41,34,33,37,39,38}[n];
@@ -304,6 +442,7 @@ class Art {
  E(ex+d*5*lift,ey-lift,ear-4*lift,tall,n==1&&d<0?"da9963":f,4);E(ex+d*5*lift,ey-lift,ear-7-4*lift,tall-7,pink);
  }
  Body(n,f);
+ if(n==3)Blossom(98,30);
  if(n==0){
     var state=g.Save();g.TranslateTransform(64,20+5*t);g.RotateTransform(22*t);g.TranslateTransform(-64,-20);
     L(64,20,64,10,"537736",5);
@@ -313,14 +452,21 @@ class Art {
  if(n==1)E(39,52,17,21,"da9963");
  if(n==4)foreach(int d in new[]{-1,1}){
     E(64+29*d,51,16,16,"96627b");
-    E(64+(31+2*t)*d,82-t,20+3*t,17+2*t,"ffedc8",2);
+    float cx=64+d*(35+t),cy=81-3*t;
+    E(cx,cy,23+t,21+t,cream);
+    using(var edge=new Pen(C(ink),4)){
+        edge.StartCap=edge.EndCap=LineCap.Round;
+        g.DrawArc(edge,cx-23-t,cy-21-t,46+2*t,42+2*t,d>0?-53:79,154);
+    }
  }
  if(n==8)foreach(int d in new[]{-1,1}){
     for(int i=0;i<4;i++)E(64+d*(49-Math.Abs(i-1)*4),54+i*13,11,12,"daeeff",2);
     E(64+d*38,72,16,25,cream);
-    E(64+d*(14+3*t),30+4*t,12+2*t,12-3*t,"daeeff",2);
-    E(64,24+8*t,13+4*t,12-5*t,"daeeff",2);
-    E(64,29+4*t,17+3*t,8-3*t,"daeeff");
+    E(64+d*(14+2*t),30+3*t,12+2*t,12-2*t,"daeeff",2);
+ }
+ if(n==8){
+    E(64,24+4*t,13+3*t,12-2*t,"daeeff",2);
+    E(64,29+3*t,17+3*t,8,"daeeff");
  }
  if(n==2){
     Point[] tuft={new Point(49,23),new Point(43,7),new Point(60,14),new Point(71,4),new Point(74,21)};
@@ -328,6 +474,7 @@ class Art {
     using(var line=new Pen(C(ink),4))g.DrawLines(line,tuft);
  }
  if(n==2)for(int i=-1;i<=1;i++)L(64+i*14,26,64+i*12,i==0?42:36,"554665",8);
+ if(n==2)Band(48);
  if(n==5)for(int i=-1;i<=1;i++)L(64+i*10,18,64+i*9,i==0?33:28,"695065",5);
  if(n==9){
     foreach(int d in new[]{-1,1}){
@@ -340,8 +487,19 @@ class Art {
         using(var ring=new Pen(C(color),color==ink?10:color=="ffda54"?6:2))g.DrawEllipse(ring,39,7,50,16);
  }
  foreach(int d in new[]{-1,1}){
- float x=64+d*24;
- if(pose=="Happy"){
+ float x=64+d*(n==3?20:24);
+ if(n==7&&(pose=="Happy"||pose==""&&(!motion||t>.45f))){
+    if(d>0){L(x+6,53,x-6,59,ink,4);L(x-6,59,x+6,65,ink,4);}
+    else{E(x,59,6,8,ink);E(x-1,56,2,2,"ffffff");}
+ }else if(n==8&&(pose=="Happy"||pose==""&&(!motion||t>.48f))){
+    float bend=pose=="Happy"?-5:4;
+    using(var p=new Pen(C(ink),4)){
+        p.StartCap=p.EndCap=LineCap.Round;
+        g.DrawBezier(p,x-7,59,x-4,59+2*bend,x+4,59+2*bend,x+7,59);
+    }
+ }else if(n==6&&pose=="Happy"&&t>0){
+    E(x,58,7,9,ink);E(x-2,54,2,2,"ffffff");
+ }else if(pose=="Happy"){
     L(x+7*d,52,x-6*d,59,"3c2225",5);
     L(x-6*d,59,x+7*d,65,"3c2225",5);
  }else if(pose=="Cry"){
@@ -351,7 +509,10 @@ class Art {
     L(x,61,x+6,59,"3c2225",4);
  }else if(pose=="Half"){
     E(x,60,6,4,"3c2225");E(x-1,59,1.5f,1.5f,"ffffff");
- }else if(n==2&&d>0&&t==0){
+ }else if(n==3){
+    using(var eye=new SolidBrush(C(ink)))g.FillEllipse(eye,x-5,55,10,10);
+    E(x-1.8f,58,1.5f,1.5f,"ffffff");
+ }else if(n==2&&d>0&&(!motion||t>.1f)){
     L(x+7,53,x-6,59,ink,5);L(x-6,59,x+7,64,ink,5);
  }else if(n==5&&t==0){
     E(x,62,5,4,ink);L(x-8,58,x+8,58,ink,4);
@@ -360,11 +521,19 @@ class Art {
     if(n==10)L(x-6*d,48,x+5*d,44,ink,4);
  }
  if(n==3){
-    E(64+d*34,75,14+4*t,8+3*t,t>.45f?"ff415f":"ff7185");
+    float blush=pose=="Happy"?1:t;
+    E(64+d*34,75,14+3*blush,8+2*blush,blush>.45f?"ff415f":"ff7185");
     for(int j=-1;j<=1;j++)L(64+d*34+j*5,73,62+d*34+j*5,77,"ffddd1",2);
- }else E(64+d*(n==5||n==2?39:n==1?30:35),n==4?80:74,n==5||n==2?12:9,5,pink);
- E(64+d*(n==1?21:n==2?32:26),n==1?117:n==2?108:n==5?110:114,10,6,"ffbbb0",3);
- E(64+d*(n==3?9:n==7||n==10?18:14),n==3?85:n==7||n==2?91:95,8,7,cream,3);
+ }else E(64+d*(n==5||n==2?39:n==1?30:35),n==4?76-3*t:74,n==5||n==2?12:9,5,pink);
+ if(n==2){
+    float cheer=pose=="Happy"?(motion?t:1):0;
+    float kick=d==1&&pose!="Happy"?t:0;
+    E(64+d*32+6*kick,108-9*kick,10,6,"ffbbb0",3);
+    E(64+d*(35+15*cheer),89-30*cheer-5*kick,8,8,cream,3);
+ }else if(n!=3){
+    E(64+d*(n==1?21:26),n==1?117:n==5?110:114,10,6,"ffbbb0",3);
+    if(n!=4&&n!=6&&n!=7&&n!=8)E(64+d*(n==10?18:14),95,8,7,cream,3);
+ }
  if(pose=="Cry"){
     foreach(int side in new[]{-1,1}){
         float tx=x+side*5;
@@ -379,21 +548,44 @@ class Art {
     L(64,72,64+d*5,76,ink,3);L(64+d*5,76,64+d*10,73,ink,3);
  }
  }
- E(64,69,5,3,ink);
+ if(n!=3||pose=="Happy")E(64,69,5,3,ink);
+ if(n==3){
+    g.Restore(upright);
+    foreach(int d in new[]{-1,1})E(64+d*26,114,10,6,"ffbbb0",3);
+    if(pose=="Happy")LetterGift(64,95,1+.16f*t,0);
+    else LetterGift(62,84-8*t,1,4+2*t);
+ }
+ if(n==2&&!motion)BallAt(85,96,17);
  if(n==4){
-    E(64,94-6*t,10,12-t,"b37442",3);L(64,85-5*t,64,103-7*t,"ffe49a",4);
+    float y=97-9*t;
+    Cookie(64,y,1);
+    foreach(int d in new[]{-1,1})E(64+d*15,y+4,7,7,cream,3);
  }
  if(n==6){
+    Pencil(97,27);
+    float lift=Math.Max(0,t),open=Math.Max(0,-t);
+    var glasses=g.Save();
+    g.TranslateTransform(64,59+lift*6);g.RotateTransform(lift*5);g.TranslateTransform(-64,-59);
     using(var frame=new Pen(C("442e42"),4)){
         g.DrawEllipse(frame,23,42,34,34);g.DrawEllipse(frame,71,42,34,34);
         g.DrawArc(frame,56,55,16,12,180,180);
     }
+    g.Restore(glasses);
+    var note=g.Save();g.TranslateTransform(64,96-6*open);
+    Notebook(open,lift);g.Restore(note);
  }
  if(n==7){
+    var camera=g.Save();g.TranslateTransform(64,95-17*t);Camera(t);g.Restore(camera);
     var state=g.Save();g.TranslateTransform(86,24);g.RotateTransform(24*t);g.TranslateTransform(-86,-24);
     E(73,24,14,12,"ed3154",3);E(99,22,14,12,"ed3154",3);
     E(86,24,8,8,"ffcf50",3);E(69,19,5,3,"ffa5a5");
     g.Restore(state);
+ }
+ if(n==8){
+    bool happy=pose=="Happy";
+    if(happy)E(64,77,5,5,"ff9198",2);
+    var pillow=g.Save();g.TranslateTransform(64,happy?99:96-8*t);
+    Pillow(motion?t:happy?1:0,happy);g.Restore(pillow);
  }
  if(n==10){Point[] pts={new Point(42,32),new Point(34,7),new Point(52,16),new Point(64,3),new Point(76,16),new Point(94,7),new Point(86,32)};
  g.FillPolygon(Brushes.Gold,pts);using(var edge=new Pen(C(ink),3))g.DrawPolygon(edge,pts);

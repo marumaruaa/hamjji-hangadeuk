@@ -71,7 +71,7 @@ public partial class HamGame:MonoBehaviour {
                 if(welcome)art[i,pose]=Resources.Load<Texture2D>(path);
                 else assets.Add<Texture2D>(path,t=>art[id,index]=t);
             }
-        foreach(int id in new[]{0,1,2,3,4,5,7,8,9})
+        foreach(int id in new[]{0,1,2,3,4,5,6,7,8,9})
             assets.Add<Texture2D>("gesture"+id,t=>gestures[id]=t);
         InitAudio(assets);
         PrepareLobby(assets);
@@ -246,6 +246,7 @@ public partial class HamGame:MonoBehaviour {
         if(!FitViewport(Screen.safeArea,Screen.height))return;
         pointer=BoardPoint(Input.mousePosition,Screen.height);
         if(loadingLobby)return;
+        if(studio!=Studio.Closed){StudioInput();return;}
         if(welcomeNaming){WelcomeNameInput();return;}
         if(giftPending){GiftInput();return;}
         UpdateQuestDay();
@@ -349,7 +350,7 @@ public partial class HamGame:MonoBehaviour {
             Box(x-h,y-w,2*h,2*w,color,w);
         }
     }
-    void Pic(int n,float cx,float cy,float r,float angle=0,Bowl.Ball.Face face=Bowl.Ball.Face.Open,float squash=0,Bowl.Ball actor=null){
+    void Pic(int n,float cx,float cy,float r,float angle=0,Bowl.Ball.Face face=Bowl.Ball.Face.Open,float squash=0,Bowl.Ball actor=null,bool roomKick=false){
         var old=GUI.matrix;
         {
             // Rotate in board coordinates before applying the viewport scale and offset.
@@ -360,16 +361,37 @@ public partial class HamGame:MonoBehaviour {
         r*=n==Bowl.Seed?1.32f:1.1f;
         var rect=new Rect(-r,-r,2*r,2*r);
         var sheet=actor==null||n==Bowl.Seed?null:gestures[n];
-        bool single=n==2||n==5;
-        if(sheet!=null&&(!single||(face==Bowl.Ball.Face.Open&&(n==2?!actor.Wink:actor.Startled)))){
-            int col=single?0:Mathf.RoundToInt(Mathf.Clamp01(actor.gesture)*7);
+        bool single=n==5;
+        if(sheet!=null&&(!single||(face==Bowl.Ball.Face.Open&&actor.Startled))){
+            float pose=Mathf.Clamp01(actor.gesture);
+            bool cheer=n==2&&face==Bowl.Ball.Face.Happy;
+            if(cheer)pose=roomKick?1:Mathf.SmoothStep(0,1,Mathf.Min(actor.age,.65f-actor.age)/.14f);
+            if((n==7||n==8)&&!roomKick&&face==Bowl.Ball.Face.Happy)
+                pose=Mathf.SmoothStep(0,1,Mathf.Min(actor.age,.65f-actor.age)/.19f);
+            int col=single?0:Mathf.RoundToInt(pose*7);
+            // Specs uses columns 0–3 for glasses and 4–7 for opening the notebook.
+            if(n==7&&pose>.7f)
+                Glint(.24f*r,(23-17*pose)*r/64,r*.38f*Mathf.InverseLerp(.7f,1,pose));
+            if(n==6){
+                int page=Mathf.RoundToInt(-actor.gesture*4);
+                col=page>0?3+page:Mathf.RoundToInt(pose*3);
+            }
             int row=single?0:4-(int)face;
             GUI.DrawTextureWithTexCoords(rect,sheet,new Rect((col*192+8f)/sheet.width,
                 (row*192+8f)/sheet.height,176f/sheet.width,176f/sheet.height));
+            if(n==2){
+                // The football stays in character space and never enters the physics simulation.
+                float u=cheer?0:pose;
+                float unit=r/64;
+                float dx=roomKick?Mathf.Clamp((450-cx)/unit-40,10,65):12;
+                float bx=21+dx*u,by=32-(roomKick?Mathf.Min(43,dx):20)*u*(1.65f-.65f*u);
+                GUI.matrix=GUI.matrix*Matrix4x4.TRS(new Vector3(bx*unit,by*unit),Quaternion.Euler(0,0,u*(roomKick?320:110)),Vector3.one);
+                GUI.DrawTexture(new Rect(-17*unit,-17*unit,34*unit,34*unit),soccer);
+            }
         }else GUI.DrawTexture(rect,art[n,(int)face]);
         if(actor!=null&&actor.gesture>0){
             float shine=r*actor.gesture;
-            if(n==6)Glint(.54f*r,-.25f*r,shine*.23f);
+            if(n==6)Glint(.54f*r,-.14f*r,shine*.23f);
             if(n==10){
                 Glint(.32f*r,-.72f*r,shine*.16f);
                 Glint(-.84f*r,-.56f*r,shine*.14f);
@@ -488,6 +510,13 @@ public partial class HamGame:MonoBehaviour {
     }
     void OnGUI(){
         if(scale<=0)return;
+        if(studio!=Studio.Closed){
+            if(Event.current.type==EventType.Repaint){
+                GUI.matrix=Matrix4x4.TRS(new Vector3(left,top),Quaternion.identity,new Vector3(scale,scale,1));
+                DrawStudio();
+            }
+            return;
+        }
 #if UNITY_EDITOR
         if(resetOpen){
             if(Event.current.type==EventType.Repaint){
@@ -598,6 +627,30 @@ public partial class HamGame:MonoBehaviour {
             float squeeze=Mathf.Lerp(a.prevSquash,a.squash,blend);
             a.Stabilize(ref px,ref py,ref tilt,ref squeeze);
             Pic(a.level,px,py,a.R*(1+.08f*Mathf.Sin(Mathf.Min(1,a.age*5)*Mathf.PI)),tilt,a.Eyes,squeeze,a);
+            if(a.level==8&&a.Eyes==Bowl.Ball.Face.Happy){
+                float u=a.age/.65f;
+                float size=12*Mathf.Sin(Mathf.PI*u);
+                if(size>.5f)for(int i=0;i<3;i++){
+                    float cx=px+(i-1)*a.R*(.65f+.55f*u);
+                    float cy=py-a.R*(i==1?1:.55f)-26*u;
+                    Box(cx-size,cy,size*2,size,0xd5ecff,size*.5f,1-u);
+                    Box(cx-size*.6f,cy-size*.55f,size*1.2f,size*1.2f,white,size*.6f,1-u);
+                }
+            }
+            if(a.level==6&&a.Eyes==Bowl.Ball.Face.Happy){
+                float u=a.age/.65f;
+                float lightY=py-a.R-10-16*u;
+                float glow=Mathf.Clamp01(Mathf.Min(u,1-u)*6);
+                Box(px-6,lightY+4,12,10,OutlineColor,4,glow);
+                Box(px-11,lightY-11,22,21,OutlineColor,10,glow);
+                Box(px-8,lightY-8,16,16,0xffdd42,8,glow);
+                Box(px-5,lightY-5,5,5,white,2,glow);
+                Box(px-3,lightY+9,6,2,white,1,glow);
+                Glint(px-16,lightY-6,6*glow);
+                Glint(px+15,lightY-10,5*glow);
+            }
+            if(a.level==3&&a.Eyes==Bowl.Ball.Face.Happy)
+                RoomHeart(px+.55f*a.R,py-a.R,1.12f*(1-a.age/.65f));
         }
         if(game.cooldown<=0&&!game.Over){
             float end=guide?game.LandingY(current,x):0;
